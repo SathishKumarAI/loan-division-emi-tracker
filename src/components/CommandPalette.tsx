@@ -41,6 +41,7 @@ export function CommandPalette() {
       go('division', 'Go to Division'),
       go('ledger', 'Go to Ledger'),
       go('settlement', 'Go to Settlement'),
+      go('closure', 'Go to Closure'),
       go('payments', 'Go to Payments'),
       go('scenarios', 'Go to Scenarios'),
       go('import', 'Go to Import PDF'),

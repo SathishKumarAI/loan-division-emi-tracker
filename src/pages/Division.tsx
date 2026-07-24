@@ -12,24 +12,53 @@ import { usePoolResult } from '../lib/usePoolResult'
 import { Card, Banner, Tag, Button, Select, Field, EmptyState } from '../components/ui'
 import { KpiCard } from '../components/KpiCard'
 import { PoolBalanceChart, ContributionTimeline } from '../components/poolCharts'
+import { TableToolbar, SortHeader } from '../components/TableToolbar'
+import type { SortState } from '../components/TableToolbar'
 import { formatINR } from '../engine'
+import type { PoolRow } from '../engine'
 import { formatDate, formatMonthYear, formatINRCompact } from '../lib/format'
+import { inRange, resolveQuickRange, sortRows, nextSort } from '../lib/tableTools'
+import type { QuickRange } from '../lib/tableTools'
 
 type PhaseFilter = 'all' | 'grace' | 'emi'
+
+/** Sortable columns of the worksheet. */
+const SORT_KEYS: Record<string, (r: PoolRow) => number | string> = {
+  index: (r) => r.index,
+  dueDate: (r) => r.dueDate,
+  annualRatePct: (r) => r.annualRatePct,
+  openingBalance: (r) => r.openingBalance,
+  interest: (r) => r.interest,
+  closingBalance: (r) => r.closingBalance,
+}
 
 export function Division() {
   const borrowers = useLoanStore((s) => s.borrowers)
   const asOf = useLoanStore((s) => s.asOf)
+  const loanStart = useLoanStore((s) => s.loan.startDate)
   const pool = usePoolResult()
   const [phase, setPhase] = useState<PhaseFilter>('all')
   const [open, setOpen] = useState<number | null>(null)
   const [limit, setLimit] = useState(24)
 
-  const rows = useMemo(
-    () => (phase === 'all' ? pool.rows : pool.rows.filter((r) => r.phaseKind === phase)),
-    [pool.rows, phase],
-  )
+  // Date-range + quick-range filtering, and column sorting.
+  const [range, setRange] = useState<{ from: string; to: string }>({ from: '', to: '' })
+  const [quick, setQuick] = useState<QuickRange>('all')
+  const [sort, setSort] = useState<SortState>({ key: 'index', dir: 'asc' })
+
+  const rows = useMemo(() => {
+    let rs = pool.rows
+    if (phase !== 'all') rs = rs.filter((r) => r.phaseKind === phase)
+    if (range.from || range.to) rs = rs.filter((r) => inRange(r.dueDate, range.from, range.to))
+    return sortRows(rs, SORT_KEYS[sort.key] ?? SORT_KEYS.index, sort.dir)
+  }, [pool.rows, phase, range, sort])
   const shown = rows.slice(0, limit)
+
+  const applyQuick = (q: QuickRange) => {
+    setQuick(q)
+    setRange(q === 'all' ? { from: '', to: '' } : resolveQuickRange(q, asOf, loanStart))
+  }
+  const onSort = (key: string) => setSort((s) => nextSort(s, key))
 
   const toDate = useMemo(() => pool.rows.filter((r) => r.dueDate <= asOf), [pool.rows, asOf])
   const interestToDate = toDate.reduce((a, r) => a + r.interest, 0)
@@ -111,33 +140,46 @@ export function Division() {
       <Card
         title="Re-division worksheet"
         subtitle="One pooled interest charge, divided by each person's share of the balance"
-        actions={
-          <div className="flex items-end gap-2">
-            <Field label="Phase" className="w-36">
-              <Select value={phase} onChange={(e) => setPhase(e.target.value as PhaseFilter)}>
-                <option value="all">All periods</option>
-                <option value="grace">Grace only</option>
-                <option value="emi">EMI only</option>
-              </Select>
-            </Field>
-          </div>
-        }
       >
+        <div className="mb-3">
+          <TableToolbar
+            range={range}
+            onRange={(r) => {
+              setRange(r)
+              setQuick('all')
+            }}
+            quick={quick}
+            onQuick={applyQuick}
+            extra={
+              <Field label="Phase" className="w-36">
+                <Select value={phase} onChange={(e) => setPhase(e.target.value as PhaseFilter)}>
+                  <option value="all">All periods</option>
+                  <option value="grace">Grace only</option>
+                  <option value="emi">EMI only</option>
+                </Select>
+              </Field>
+            }
+          />
+          <p className="mt-2 text-xs text-subtext0">
+            Showing {shown.length} of {rows.length} matching {rows.length === 1 ? 'period' : 'periods'}
+            {pool.rows.length !== rows.length && ` (of ${pool.rows.length} total)`}.
+          </p>
+        </div>
         <div className="overflow-auto rounded-lg border border-surface0">
           <table className="w-full text-sm tnum">
             <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
               <tr>
-                <th className="px-3 py-2">#</th>
-                <th className="px-3 py-2">Due</th>
-                <th className="px-3 py-2">Rate</th>
-                <th className="px-3 py-2 text-right">Opening pool</th>
-                <th className="px-3 py-2 text-right">Pool interest</th>
+                <SortHeader label="#" sortKey="index" sort={sort} onSort={onSort} />
+                <SortHeader label="Due" sortKey="dueDate" sort={sort} onSort={onSort} />
+                <SortHeader label="Rate" sortKey="annualRatePct" sort={sort} onSort={onSort} />
+                <SortHeader label="Opening pool" sortKey="openingBalance" sort={sort} onSort={onSort} align="right" />
+                <SortHeader label="Pool interest" sortKey="interest" sort={sort} onSort={onSort} align="right" />
                 {borrowers.map((b) => (
                   <th key={b.id} className="px-3 py-2 text-right">
                     {b.name}
                   </th>
                 ))}
-                <th className="px-3 py-2 text-right">Closing pool</th>
+                <SortHeader label="Closing pool" sortKey="closingBalance" sort={sort} onSort={onSort} align="right" />
                 <th className="px-3 py-2" />
               </tr>
             </thead>

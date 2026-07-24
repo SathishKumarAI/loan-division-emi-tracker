@@ -13,6 +13,7 @@ export type Tab =
   | 'division'
   | 'ledger'
   | 'settlement'
+  | 'closure'
   | 'payments'
   | 'scenarios'
   | 'import'

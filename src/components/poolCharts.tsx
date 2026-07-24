@@ -3,6 +3,8 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  LineChart,
+  Line,
   BarChart,
   Bar,
   XAxis,
@@ -185,6 +187,97 @@ export function CostOfCreditBars({
         <Bar dataKey="Interest" stackId="c" fill="var(--color-interest)" />
         <Bar dataKey="Capitalized" stackId="c" fill="var(--color-red)" />
       </BarChart>
+    </ResponsiveContainer>
+  )
+}
+
+/**
+ * The cost of closing on each future date.
+ *
+ * Two lines: the payoff you would hand over, and the interest you would save by
+ * closing then. The saving falls to zero as the loan runs to term — the visual
+ * argument for closing sooner rather than later. A marker shows the selected
+ * closure date.
+ */
+export function ClosureCurveChart({
+  curve,
+  selectedIndex,
+}: {
+  curve: { date: string; index: number; payoff: number; interestSaved: number }[]
+  selectedIndex?: number
+}) {
+  const data = sampled(curve).map((c) => ({
+    name: formatMonthYear(c.date),
+    index: c.index,
+    Payoff: c.payoff,
+    'Interest saved': c.interestSaved,
+  }))
+  const marker = selectedIndex != null ? curve.find((c) => c.index === selectedIndex) : undefined
+  return (
+    <ResponsiveContainer width="100%" height={260}>
+      <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={GRID} vertical={false} />
+        <XAxis dataKey="name" stroke={AXIS} fontSize={11} minTickGap={28} />
+        <YAxis stroke={AXIS} fontSize={11} tickFormatter={formatINRCompact} width={70} />
+        <Tooltip {...tip} formatter={(v) => formatINR(Number(v))} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
+        {marker && (
+          <ReferenceLine
+            x={formatMonthYear(marker.date)}
+            stroke="var(--color-mauve)"
+            strokeDasharray="4 4"
+            label={{ value: 'close here', position: 'top', fill: AXIS, fontSize: 11 }}
+          />
+        )}
+        <Line type="monotone" dataKey="Payoff" stroke="var(--color-blue)" strokeWidth={2} dot={false} />
+        <Line
+          type="monotone"
+          dataKey="Interest saved"
+          stroke="var(--color-green)"
+          strokeWidth={2}
+          dot={false}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  )
+}
+
+/**
+ * Cumulative interest vs principal repaid over the life of the loan, with the
+ * crossover — the month each installment starts repaying more principal than
+ * interest — marked.
+ */
+export function CrossoverChart({ pool }: { pool: PoolResult }) {
+  let cumI = 0
+  let cumP = 0
+  const data = sampled(
+    pool.rows.map((r) => {
+      cumI += r.interest
+      cumP += r.principal
+      return { name: formatMonthYear(r.dueDate), Interest: cumI, Principal: cumP }
+    }),
+  )
+  // First row where a period's principal exceeds its interest.
+  const crossover = pool.rows.find((r) => r.principal > r.interest)
+  return (
+    <ResponsiveContainer width="100%" height={260}>
+      <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={GRID} vertical={false} />
+        <XAxis dataKey="name" stroke={AXIS} fontSize={11} minTickGap={28} />
+        <YAxis stroke={AXIS} fontSize={11} tickFormatter={formatINRCompact} width={70} />
+        <Tooltip {...tip} formatter={(v) => formatINR(Number(v))} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
+        {crossover && (
+          <ReferenceLine
+            x={formatMonthYear(crossover.dueDate)}
+            stroke="var(--color-peach)"
+            strokeDasharray="4 4"
+            label={{ value: 'crossover', position: 'top', fill: AXIS, fontSize: 11 }}
+          />
+        )}
+        <Line type="monotone" dataKey="Interest" stroke="var(--color-interest)" strokeWidth={2} dot={false} />
+        <Line type="monotone" dataKey="Principal" stroke="var(--color-principal)" strokeWidth={2} dot={false} />
+      </LineChart>
     </ResponsiveContainer>
   )
 }

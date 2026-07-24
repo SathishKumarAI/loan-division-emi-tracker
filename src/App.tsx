@@ -16,6 +16,7 @@ const Schedule = lazy(() => import('./pages/Schedule').then((m) => ({ default: m
 const Division = lazy(() => import('./pages/Division').then((m) => ({ default: m.Division })))
 const Ledger = lazy(() => import('./pages/Ledger').then((m) => ({ default: m.Ledger })))
 const Settlement = lazy(() => import('./pages/Settlement').then((m) => ({ default: m.Settlement })))
+const Closure = lazy(() => import('./pages/Closure').then((m) => ({ default: m.Closure })))
 const Payments = lazy(() => import('./pages/Payments').then((m) => ({ default: m.Payments })))
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
 const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })))
@@ -30,6 +31,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'division', label: 'Division' },
   { id: 'ledger', label: 'Ledger' },
   { id: 'settlement', label: 'Settlement' },
+  { id: 'closure', label: 'Closure' },
   { id: 'payments', label: 'Payments' },
   { id: 'scenarios', label: 'Scenarios' },
   { id: 'import', label: 'Import PDF' },
@@ -126,6 +128,7 @@ export default function App() {
           {tab === 'division' && <Division />}
           {tab === 'ledger' && <Ledger />}
           {tab === 'settlement' && <Settlement />}
+          {tab === 'closure' && <Closure />}
           {tab === 'payments' && <Payments />}
           {tab === 'scenarios' && <Scenarios />}
           {tab === 'import' && <Import />}
