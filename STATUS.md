@@ -2,7 +2,78 @@
 
 Update this when you STOP working, not when you start.
 
-- **Last touched:** (date)
-- **Where I stopped:** (what state is the code in, mid-refactor of what)
-- **Next action:** (one concrete thing, small enough to start in 5 minutes)
-- **Blocked on:** (nothing, or what)
+- **Last touched:** 2026-07-24
+- **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
+- **Where I stopped:** shared-pool division feature set built, tested, and browser-verified against
+  the real loan. Mid-way through a 200+-feature backlog build-out. About to start Tranche 4.
+- **Next action:** build `src/engine/counterfactual.ts` — recompute the pool under no-moratorium /
+  fixed-rate / combined scenarios, attribute the interest excess to moratorium vs rate-rise, then an
+  **Insights** tab. (This is task #17 / feature-doc Tranche 4, items #176–178.)
+- **Blocked on:** nothing.
+
+## What's built (all on this branch, committed)
+
+Three commits on top of `main`:
+1. `shared-pool division` — engine + Division/Ledger/Settlement tabs + full-loan PDF import.
+2. `early-closure economics` — Closure tab + table filtering/sorting.
+3. `feature analysis 200+` — `docs/FEATURE-ANALYSIS.md` (204 features, 5 lenses).
+
+**Engine (`src/engine/`, pure + tested):**
+- `pool.ts` — one pooled balance, interest re-divided pro-rata by each person's outstanding.
+  Grace/EMI phases, deliberate capitalization (moratorium), 30U/360 mid-period rate proration,
+  mid-period payment proration, broken-period interest. Reproduces the real bank schedule to the rupee.
+- `settlement.ts` — who-owes-whom; positions divide what actually reached the bank, always net to zero.
+- `closure.ts` — early-closure economics: payoff, interest saved, per-person settlement, RBI charge note.
+- `types.ts` — LoanPhase, Settlement, RoundTo, pool + closure types; phases/roundTo/brokenPeriodInterest
+  on MasterLoan; paidTo on Payment.
+- `dates.ts` — `days30U360`.
+
+**UI (`src/pages/`, `src/components/`):**
+- Division (re-division worksheet + charts + filtering/sorting), Ledger (two-sided), Settlement,
+  Closure. Registered in `App.tsx` TABS, `useUiStore` Tab, CommandPalette.
+- `components/poolCharts.tsx`, `components/TableToolbar.tsx`, `lib/tableTools.ts`, `lib/usePoolResult.ts`.
+
+**Import:** `lib/bankSchedule.ts` parses a bank "Schedule Details" report and
+`bankScheduleToLoan()` builds a MasterLoan; `Import.tsx` detects it and loads the whole loan into
+localStorage after a review step. `pdfParse.ts` fixed to de-rotate `/Rotate 90` pages.
+
+## What's next (from docs/FEATURE-ANALYSIS.md build order)
+
+- **T4 (data scientist):** counterfactuals + cost-driver attribution + rate-shock stress → Insights tab.
+- **T5 (data analyst):** period-over-period, YoY interest, contribution-over-time, current-view export.
+- **T6 (data engineer):** multi-format export (CSV/XLSX/tidy), backup/restore, data-quality panel.
+- **T7 (accountant tax):** 80E interest-certificate pack (this is an education loan — high value).
+- Keep committing after each tested tranche. Don't push.
+
+## How to resume (important — machine + test setup)
+
+- **Tests:** the box was memory-starved (a `reels-scrap` process ~7 GB, Chrome ~12 GB). Run tests with
+  a heap cap and single worker:
+  `NODE_OPTIONS="--max-old-space-size=768" ./node_modules/.bin/vitest run --pool=threads --no-file-parallelism`
+  Vanilla `npm test` may fail to spawn workers when RAM is tight.
+- **Committed suites use synthetic fixtures.** Real-loan reconciliation lives in gitignored
+  `*.localcheck.ts`, run via `npm run test:local` (config: `vitest.local.config.ts`) with
+  `BANK_SCHEDULE_TXT=<path>` pointing at extracted PDF text:
+  `pdftotext -layout "docs/ref_files/<report>.pdf" /tmp/chart.txt` first.
+  (The extracted text file is transient — regenerate it after a session clear.)
+- **Browser:** `npm run dev` → http://localhost:5173/. The real loan is already loaded into
+  localStorage (via Import → "Load this loan"). Drive it with the chrome-devtools MCP. If the MCP says
+  the profile is locked, a stale MCP browser is holding it — `pkill -f chrome-devtools-mcp/chrome-profile`
+  (that is the MCP's own cache-dir Chrome, not the user's).
+
+## PII / privacy (do not break this)
+
+- The real loan is an education loan; `docs/ref_files/` (screenshots + the schedule PDF + the audit
+  summary `REFERENCE-FILES.md`) is **gitignored**, as is `*.localcheck.ts`. This repo is **public**.
+- **Never put real figures, the account number, CIF, or the customer name into any committed file**
+  (including this one). Committed code/tests/docs use synthetic placeholders only.
+- Sweep staged files for PII before every commit.
+
+## Conventions (unchanged, from CLAUDE.md)
+
+- Money math only in `src/engine/` (decimal.js, ROUND_HALF_UP). `docs/TICKETS.md` is append-only.
+- Negative amortization is blocked in `amortize.ts`; the pool engine allows it ONLY inside a `grace`
+  phase with `capitalizeShortfall`. Don't weaken the guard.
+- Existing pages (Dashboard/Schedule/Reports) still use the OLD independent-sub-loan engine and will
+  show different numbers / a drift warning for this loan — that's expected, not a bug. Migrating them
+  to the pool engine is a possible later task, not yet requested.
