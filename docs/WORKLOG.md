@@ -1,5 +1,52 @@
 # Worklog
 
+## 2026-07-24 13:45 — Shared-pool division, early closure, 200+ feature backlog
+
+**Summary:** Reworked the app to model the real loan — one bank balance whose interest is re-divided
+across three borrowers — and shipped Division / Ledger / Settlement / Closure tabs, a full-loan PDF
+import, and a 204-feature backlog. All on branch `feat/shared-pool-division`; nothing pushed.
+
+**Changes:**
+- `src/engine/pool.ts` (new) — pooled balance, interest re-divided pro-rata by outstanding;
+  grace/EMI phases, capitalization (moratorium), 30U/360 mid-period rate + payment proration,
+  broken-period interest. Reproduces the real bank schedule to the rupee (142 installments).
+- `src/engine/settlement.ts` (new) — who-owes-whom; divides what actually reached the bank so
+  positions net to zero; minimal-transfer settle-up.
+- `src/engine/closure.ts` (new) — early-closure economics: payoff, interest saved vs term, per-person
+  settlement, RBI foreclosure-charge note.
+- `src/engine/dates.ts` — `days30U360`; `types.ts` — LoanPhase/Settlement/pool+closure types.
+- `src/lib/bankSchedule.ts` (new) + `bankScheduleToLoan()` — parse a bank "Schedule Details" report
+  and build a MasterLoan; `Import.tsx` detects it and loads the whole loan (review-first).
+- `src/lib/pdfParse.ts` — de-rotate `/Rotate 90` pages (browser pdf.js was scrambling the table).
+- `src/lib/tableTools.ts` + `components/TableToolbar.tsx` — date-range / FY quick-range filtering and
+  click-to-sort; wired into the Division worksheet.
+- `src/pages/Division|Ledger|Settlement|Closure.tsx` (new); `components/poolCharts.tsx` (new charts).
+- `docs/FEATURE-ANALYSIS.md` (new) — 204 features across 5 lenses (accountant, economist, data
+  analyst/engineer/scientist) with a tranche build order.
+- `STATUS.md` — full resume state.
+
+**Decisions:**
+- Fixed principal split, interest follows balance (user choice) — whoever repays faster carries less
+  future interest. Added a second engine mode rather than touching `amortize.ts`; its
+  negative-amortization guard stays, and existing pages keep the old engine (they show a drift warning
+  for this loan — expected).
+- Seed stays a generic demo; the real loan loads at runtime so no real figures enter the public repo.
+- Real-loan reconciliation runs as gitignored `*.localcheck.ts` (`npm run test:local`); committed
+  suites use synthetic fixtures.
+
+**Bugs found & fixed (several only surfaced against real data / in a real browser):**
+- `regular` payments were double-counted; settlement model collapsed everyone to debtors and reported
+  "square" while someone was owed; sub-rupee dust demanded transfers; a rounding tail spawned a 143rd
+  installment; two PII leaks I had created (unignored `REFERENCE-FILES.md`, real IDs in a prompt
+  example); the `/Rotate 90` PDF extraction.
+
+**Follow-ups:**
+- [ ] Tranche 4: `src/engine/counterfactual.ts` — no-moratorium / fixed-rate scenarios + cost-driver
+  attribution → Insights tab.
+- [ ] Tranches 5–7: data-analyst pack, data-engineer exports/backup, accountant 80E certificate.
+- [ ] Machine was RAM-starved; run tests with `NODE_OPTIONS=--max-old-space-size=768 vitest --pool=threads --no-file-parallelism`.
+- [ ] Not pushed / not merged to `main` by request.
+
 ## 2026-06-18 13:20 — Docker stack + backend (SQLite storage + Claude PDF validation)
 
 **Summary:** Containerized the app and added an optional FastAPI backend for server-side storage and Claude-powered PDF validation. Decisions (asked): Claude CLI (subscription) · backend SQLite on a volume · PDF as text + page images. Verified the full stack end-to-end in containers. No deploy — local Docker only.
