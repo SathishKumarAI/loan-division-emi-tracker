@@ -1,8 +1,10 @@
 # Feature Analysis — Loan Division Tracker
 
-Analysis from two lenses — a **commerce accountant** (what the books, the tax return, and the
-auditor need) and an **economist** (what the money is really costing, and what the alternatives are).
-Target: a backlog of solid, buildable features, prioritised. **≥100 features** below.
+Analysis from **five lenses** — a **commerce accountant** (what the books, the tax return, and the
+auditor need), an **economist** (what the money is really costing, and the alternatives), a **data
+analyst** (how to slice, compare and explore it), a **data engineer** (how the data is imported,
+validated, stored and exported), and a **data scientist** (what can be forecast, optimised and
+detected). Target: a backlog of solid, buildable features, prioritised. **≥200 features** below.
 
 Context that shapes the priorities:
 - The real loan is an **unsecured education loan (ELUSEC)**. That makes **Section 80E** (full interest
@@ -158,6 +160,116 @@ low effort) → **P3** (valuable but heavy).
 
 ---
 
+## K. Data-analyst lens — slice, compare, explore
+
+109. **Pivot table** — interest/principal by year × person, re-orderable. P2
+110. **Period-over-period** — this FY vs last FY, with variance and % change. P1
+111. **Year-on-year interest** bar — how the annual interest bill moved. P1
+112. **Month-on-month** payment trend with a moving average. P2
+113. **Contribution analysis** — each person's % of total interest, over time. P1
+114. **Variance report** — actual payments vs the scheduled amount, by month. P2
+115. **Drill-down** — click a year to expand its months, a month to its rows. P2
+116. **Cross-tab** — rate regime × phase × person interest matrix. P3
+117. **Segment comparison** — grace-phase cost vs EMI-phase cost, side by side. P1
+118. **Ranking view** — installments ranked by interest, by capitalisation. P2
+119. **Distribution histogram** — spread of monthly interest amounts. P3
+120. **Outlier highlighting** — flag rows far from the local trend (rate resets, lumps). P2
+121. **Custom-metric builder** — define "interest ÷ principal per FY" and chart it. P3
+122. **Annotations on charts** — mark "rate hike", "prepayment" on the timeline. P2
+123. **Benchmark overlay** — the actual balance vs a no-moratorium counterfactual. P1
+124. **KPI trend tiles** — each headline number with its own sparkline (#84). P2
+125. **Cumulative vs periodic toggle** on every time chart. P2
+126. **Top-N** — the N most expensive months, the N biggest capitalisations. P3
+127. **Share-of-wallet** — for one person, principal vs interest vs charges. P3
+128. **Interactive legend** — click to isolate one person's series. P2
+129. **Data-grid export of the current view** (respects filters/sort). P1
+130. **Comparison bookmarks** — pin two dates/scenarios and diff them. P3
+131. **"Explain this number"** — trace any KPI back to the rows that make it. P2
+132. **Rolling 12-month interest** — a trailing-window running total. P2
+133. **Percent-complete gauges** — principal repaid, tenure elapsed, interest paid. P2
+134. **Calendar heatmap** — payments/interest by day, month, year. P3
+135. **Cohort view** — group borrowers and compare their repayment curves. P3
+
+## L. Data-engineer lens — import, validate, store, export
+
+136. **Schema-versioned dataset** — a version stamp so old exports migrate cleanly. P1
+137. **Import validation rules** — reject a schedule that fails its own summary. P1 (logic exists)
+138. **Idempotent import** — re-importing the same PDF does not duplicate rows. P1 (built for lumps)
+139. **Dedup on reference** — payments with the same UTR collapse to one. P2
+140. **Reconciliation job** — engine vs bank, run on demand, report drift. P1 (in tests)
+141. **Event-sourced audit log** — every mutation as an append-only event. P2 (useAuditStore exists)
+142. **Data lineage** — for any figure, which import/edit produced it. P3
+143. **Backup / restore** — full dataset to a file and back (partly built). P1
+144. **Multi-format export** — CSV, JSON, XLSX (deps present), and a flat "long" table. P1
+145. **Multi-loan datasets** — several loans side by side (backend supports it). P2
+146. **Partition by FY** — export/one-view-per financial year. P2
+147. **Referential-integrity checks** — no payment points at a deleted borrower. P1 (store enforces)
+148. **PII masking on export** — redact account numbers/handles when sharing. P1 (policy already in code)
+149. **Encryption-at-rest option** — passphrase-encrypt the localStorage blob. P3
+150. **GDPR-style export & wipe** — one action to take everything, one to erase. P2
+151. **Data dictionary** — a documented schema of every field. P2
+152. **Migration runner** — apply ordered transforms to old persisted state. P2 (merge hook exists)
+153. **Checksum on import** — detect a truncated or altered PDF text. P2
+154. **Bulk payment import** — CSV of payments/reimbursements in one go. P2
+155. **Conflict resolution** — merge two devices' edits without loss. P3
+156. **Field-level provenance** — mark which fields came from the bank vs manual. P2
+157. **Import preview & diff** — show what an import will change before applying. P1 (built for loan import)
+158. **Scheduled reconciliation reminder** — nudge to re-check against a fresh statement. P3
+159. **Export to accounting formats** — Tally/Zoho-friendly CSV. P3
+160. **Data-quality dashboard** — completeness, gaps, unreconciled amounts. P2
+161. **Deterministic IDs** — stable ids so exports diff cleanly across runs. P2
+162. **Retry-safe backend sync** — idempotency keys on dataset writes. P3
+163. **Long-format "tidy" export** — one row per (installment, person, measure). P2
+164. **Snapshot & restore points** — save a named state to roll back to. P3
+
+## M. Data-scientist lens — forecast, optimise, detect
+
+165. **Rate-path forecast** — apply a projected repo/benchmark path to future rows. P2
+166. **Monte-Carlo on rates** — distribution of lifetime interest under random paths. P3
+167. **Sensitivity (tornado) chart** — which input moves lifetime cost most. P2
+168. **Rate elasticity** — ₹ lifetime-interest change per +25bps. P2
+169. **Prepayment optimiser** — given a budget path, minimise lifetime interest. P3
+170. **Goal-seek / solver** — required prepayment to close by a target date. P2
+171. **Break-even model** — prepay vs invest, given an expected return. P2
+172. **Value-at-risk on rate exposure** — worst-case interest at a confidence level. P3
+173. **Confidence bands** on projected balance under rate uncertainty. P3
+174. **Anomaly detection on payments** — flag amounts/timings out of pattern. P2
+175. **Time-series decomposition** — trend vs seasonality in the interest bill. P3
+176. **Cost-driver attribution** — split the ₹42.6L excess into rate, tenure, moratorium. P1
+177. **Counterfactual: no moratorium** — lifetime cost had interest been serviced. P1
+178. **Counterfactual: fixed vs floating** — cost under a flat rate. P2
+179. **What-if simulator** — sliders for rate, EMI, prepayment → live lifetime totals. P2
+180. **Backtest a strategy** — "₹50k every Diwali" applied historically. P3
+181. **Optimal EMI given a payoff-date target** — inverse of the schedule. P2
+182. **Regression: interest vs rate** — quantify the pass-through. P3
+183. **Clustering of payment behaviour** across people/months. P3
+184. **Duration & convexity** — interest-rate risk measures on the loan. P3
+185. **Expected time-to-crossover** under a rate scenario. P3
+186. **Scenario probability weighting** — blend optimistic/base/pessimistic. P3
+187. **Feature-importance on cost** — rank what drove the total. P3
+188. **Prepayment propensity** — if income/surplus data supplied, likelihood model. P3
+189. **Marginal-interest curve** — cost of each additional month held. P2
+190. **Auto-detected best closure window** from the closure curve. P2
+191. **Inflation-adjusted projection** — real value of future payments. P2
+192. **Rate-shock stress test** — +200/+300bps overnight, show the damage. P2
+193. **Savings-vs-effort frontier** — prepayment size vs interest saved, Pareto. P3
+
+## N. Cross-cutting UI & platform
+
+194. **Command-palette actions** for every new view (partly built). P2
+195. **Deep-linkable views** — a URL that restores tab + filters. P2
+196. **Keyboard navigation** across tables. P2
+197. **Responsive mobile cards** for every table (pattern exists). P1
+198. **Print stylesheet** — clean black-on-white statements. P2
+199. **Dark/light parity** on all new charts (tokens already used). P1
+200. **Empty/zero states** everywhere with a helpful next step. P1
+201. **Loading skeletons** for heavy computes. P2
+202. **Accessibility pass** — aria-sort, live regions, focus order (partly done). P1
+203. **Per-view export button** (PDF/PNG/CSV). P2
+204. **Undo/redo** on data edits. P3
+
+---
+
 ## Build order (what actually gets done, and why)
 
 **Tranche 1 (now):** the user's two explicit asks, because they are P1 and mutually reinforcing —
@@ -173,7 +285,21 @@ value for an education loan.
 **Tranche 3:** the economist's true-cost pack — real **IRR/APR** (and the 8.67% discrepancy), NPV of
 prepaying, rate-sensitivity ladder (#57, 62, 64–66).
 
-**Tranche 4+:** the remaining visualisations, per-person analytics, and scenario compare.
+**Tranche 4 (data scientist):** cost-driver attribution and counterfactuals — split the ₹42.6L excess
+into rate / tenure / moratorium, and show "no-moratorium" and "fixed-rate" alternatives (#176–178),
+plus the rate-shock stress test and what-if simulator (#179, 192).
 
-Each tranche is tested (engine logic against known figures; UI driven in a real browser) and committed
-on `feat/shared-pool-division`. Nothing is pushed.
+**Tranche 5 (data analyst):** period-over-period, YoY interest, contribution-over-time, and the
+current-view data-grid export (#110–113, 129).
+
+**Tranche 6 (data engineer):** multi-format export (CSV/XLSX/tidy), full backup/restore, and a
+data-quality/reconciliation panel (#140, 143–144, 160, 163).
+
+**Tranche 7 (accountant tax):** the 80E interest certificate pack (#31–35, 41–42).
+
+**Later:** remaining visualisations, per-person analytics, scenario compare, and the platform/UX
+polish in section N.
+
+Status legend is kept current as items ship. Each tranche is tested (engine logic against known
+figures; UI driven in a real browser) and **committed on `feat/shared-pool-division` after it passes**.
+Nothing is pushed.
