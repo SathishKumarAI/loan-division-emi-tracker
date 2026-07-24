@@ -4,19 +4,25 @@ Update this when you STOP working, not when you start.
 
 - **Last touched:** 2026-07-24
 - **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
-- **Where I stopped:** shared-pool division feature set built, tested, and browser-verified against
-  the real loan. Mid-way through a 200+-feature backlog build-out. About to start Tranche 4.
-- **Next action:** build `src/engine/counterfactual.ts` — recompute the pool under no-moratorium /
-  fixed-rate / combined scenarios, attribute the interest excess to moratorium vs rate-rise, then an
-  **Insights** tab. (This is task #17 / feature-doc Tranche 4, items #176–178.)
+- **Where I stopped:** Tranche 4 (counterfactual/cost-driver engine + Insights tab) built, tested
+  (184 pass), and browser-verified against the real loan. About to start Tranche 5.
+- **Next action:** Tranche 5 (data analyst) — period-over-period + YoY interest, contribution-over-
+  time, current-view export. Add to `src/engine/` (pure) then surface on Division/Reports or a new
+  view. (feature-doc T5.)
 - **Blocked on:** nothing.
 
 ## What's built (all on this branch, committed)
 
-Three commits on top of `main`:
+Commits on top of `main`:
 1. `shared-pool division` — engine + Division/Ledger/Settlement tabs + full-loan PDF import.
 2. `early-closure economics` — Closure tab + table filtering/sorting.
 3. `feature analysis 200+` — `docs/FEATURE-ANALYSIS.md` (204 features, 5 lenses).
+4. `counterfactual + Insights` (T4) — `engine/counterfactual.ts`: `computeCounterfactual` (Shapley
+   split of interest excess over a plain loan, moratorium vs rate-rise, 2x2 of what-ifs) +
+   `computeRateShocks` (whole-life uniform reprice). `pages/Insights.tsx`, two charts in
+   `poolCharts.tsx` (`ScenarioInterestBars`, `RateShockBars`), `useCounterfactual`/`useRateShocks`
+   hooks. Real loan: the interest excess split ~half moratorium / ~half rate-rise, reconciles to
+   the rupee (drivers add back exactly; per-person splits sum to totals).
 
 **Engine (`src/engine/`, pure + tested):**
 - `pool.ts` — one pooled balance, interest re-divided pro-rata by each person's outstanding.
