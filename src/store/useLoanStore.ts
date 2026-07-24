@@ -10,6 +10,7 @@ import type {
   Borrower,
   Payment,
   RateChange,
+  Settlement,
   AllocationMode,
   InterestType,
   DayCount,
@@ -49,6 +50,11 @@ export interface PersistedState {
   loan: MasterLoan
   borrowers: Borrower[]
   payments: Payment[]
+  /**
+   * Reimbursements between borrowers. Optional so datasets exported before
+   * settlements existed still import cleanly.
+   */
+  settlements?: Settlement[]
   /** Reference date for "paid to date" rollups (ISO). */
   asOf: string
   theme: 'light' | 'dark'
@@ -76,10 +82,25 @@ export interface LoanStore extends PersistedState {
   addPayment: (p: Omit<Payment, 'id'>) => void
   updatePayment: (id: string, patch: Partial<Payment>) => void
   removePayment: (id: string) => void
+  // settlements between borrowers
+  settlements: Settlement[]
+  addSettlement: (s: Omit<Settlement, 'id'>) => void
+  updateSettlement: (id: string, patch: Partial<Settlement>) => void
+  removeSettlement: (id: string) => void
   // misc
   setAsOf: (iso: string) => void
   toggleTheme: () => void
   importData: (data: PersistedState) => void
+  /**
+   * Load a loan parsed from a bank schedule: merge the loan fields, replace any
+   * previously bank-imported lump payments, and keep the current people. Each
+   * lump is attributed to the borrower given (the person who fronted it).
+   */
+  loadBankLoan: (
+    loanPatch: Partial<MasterLoan>,
+    prepayments: Omit<Payment, 'id' | 'borrowerId'>[],
+    fronterId: string,
+  ) => void
   resetToSeed: () => void
 }
 
@@ -88,10 +109,13 @@ const prefersDark =
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-color-scheme: dark)').matches
 
-const initial: PersistedState = {
+// `settlements` is optional on PersistedState so older exports import cleanly,
+// but the live store always has the array.
+const initial: PersistedState & { settlements: Settlement[] } = {
   loan: seedLoan,
   borrowers: seedBorrowers,
   payments: [],
+  settlements: [],
   asOf: '2026-06-18',
   theme: prefersDark ? 'dark' : 'light',
 }
@@ -160,6 +184,11 @@ export const useLoanStore = create<LoanStore>()(
         set((s) => ({
           borrowers: s.borrowers.filter((b) => b.id !== id),
           payments: s.payments.filter((p) => p.borrowerId !== id),
+          // Drop reimbursements on either side of the departing person, and any
+          // payment that was routed through them.
+          settlements: s.settlements.filter(
+            (x) => x.fromBorrowerId !== id && x.toBorrowerId !== id,
+          ),
         })),
       restoreBorrower: (b, index) =>
         set((s) => {
@@ -168,18 +197,61 @@ export const useLoanStore = create<LoanStore>()(
           return { borrowers: next }
         }),
 
-      addPayment: (p) => set((s) => ({ payments: [...s.payments, { ...p, id: uid('p') }] })),
+      addPayment: (p) =>
+        set((s) => ({
+          // Default to the bank so a payment recorded without a destination
+          // still means what it always meant.
+          payments: [...s.payments, { paidTo: 'bank' as const, ...p, id: uid('p') }],
+        })),
       updatePayment: (id, patch) =>
         set((s) => ({
           payments: s.payments.map((p) => (p.id === id ? { ...p, ...patch } : p)),
         })),
       removePayment: (id) => set((s) => ({ payments: s.payments.filter((p) => p.id !== id) })),
 
+      addSettlement: (st) =>
+        set((s) => ({ settlements: [...s.settlements, { ...st, id: uid('st') }] })),
+      updateSettlement: (id, patch) =>
+        set((s) => ({
+          settlements: s.settlements.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+        })),
+      removeSettlement: (id) =>
+        set((s) => ({ settlements: s.settlements.filter((x) => x.id !== id) })),
+
       setAsOf: (iso) => set({ asOf: iso }),
       toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
-      importData: (data) => set({ ...data }),
+      // Datasets exported before settlements existed have no such field.
+      importData: (data) => set({ ...data, settlements: data.settlements ?? [] }),
+
+      loadBankLoan: (loanPatch, prepayments, fronterId) =>
+        set((s) => {
+          // Drop any lump payments a previous bank import added, so re-importing
+          // does not stack duplicates; keep everything the user entered by hand.
+          const IMPORT_NOTE = 'Lump payment (from bank schedule)'
+          const kept = s.payments.filter((p) => p.note !== IMPORT_NOTE)
+          const added: Payment[] = prepayments.map((p) => ({
+            ...p,
+            id: uid('imp'),
+            borrowerId: fronterId,
+            // The note lets the next import find and replace these.
+            note: p.note ?? IMPORT_NOTE,
+          }))
+          return {
+            loan: { ...s.loan, ...loanPatch },
+            payments: [...kept, ...added],
+          }
+        }),
       resetToSeed: () => set({ ...initial }),
     }),
-    { name: 'loan-division-tracker' },
+    {
+      name: 'loan-division-tracker',
+      // Older persisted state predates settlements; rehydrate it as empty
+      // rather than leaving the array undefined.
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<LoanStore>),
+        settlements: (persisted as Partial<LoanStore>)?.settlements ?? [],
+      }),
+    },
   ),
 )

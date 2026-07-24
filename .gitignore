@@ -25,3 +25,13 @@ dist-ssr
 
 # Local env (API keys)
 .env
+
+# Reference screenshots — real PII (phone numbers, UPI handles, account tails,
+# UTRs, transaction IDs). Repo is public; these must never be committed.
+docs/ref_files/
+
+# Tests that run against the real (private) loan documents. The committed test
+# suites use synthetic fixtures; these verify the same code against real data
+# locally and must never be committed.
+*.localcheck.ts
+

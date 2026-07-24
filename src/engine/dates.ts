@@ -31,3 +31,21 @@ export const daysBetween = (a: string, b: string): number =>
 /** Compare ISO dates: negative if a < b, 0 if equal, positive if a > b. */
 export const cmpISO = (a: string, b: string): number =>
   a < b ? -1 : a > b ? 1 : 0
+
+/**
+ * Days between two ISO dates under the 30U/360 (US) convention: every month
+ * counts as 30 days and every year as 360.
+ *
+ * Indian lenders quote this as the "profit days basis" and use it to pro-rate a
+ * period when something happens mid-month — typically a rate reset. A full
+ * billing month is exactly 30, so interest over a whole period reduces to
+ * annual/12 and matches the simple monthly convention.
+ */
+export const days30U360 = (a: string, b: string): number => {
+  const [y1, m1, day1] = a.split('-').map(Number)
+  const [y2, m2, day2] = b.split('-').map(Number)
+  const d1 = Math.min(day1, 30)
+  // Under the US rule D2 is only capped once D1 has already landed on 30.
+  const d2 = d1 === 30 ? Math.min(day2, 30) : day2
+  return (y2 - y1) * 360 + (m2 - m1) * 30 + (d2 - d1)
+}

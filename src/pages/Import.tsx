@@ -1,19 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
-import { Card, Button, Input, Banner, Tag, EmptyState } from '../components/ui'
+import { Card, Button, Input, Select, Field, Banner, Tag, EmptyState } from '../components/ui'
 import { parseBankPdf } from '../lib/pdfParse'
 import type { ParsedRateRow } from '../lib/pdfParse'
+import {
+  parseBankSchedule,
+  bankScheduleToLoan,
+  checkBankSchedule,
+} from '../lib/bankSchedule'
+import type { ImportedLoan } from '../lib/bankSchedule'
 import { analyzePdf, backendHealthy } from '../lib/api'
 import type { AiConventions, AiValidation } from '../lib/api'
+import { formatINR } from '../engine'
+import { formatDate } from '../lib/format'
 
 export function Import() {
   const replaceRateTimeline = useLoanStore((s) => s.replaceRateTimeline)
   const setInterestType = useLoanStore((s) => s.setInterestType)
   const setDayCount = useLoanStore((s) => s.setDayCount)
+  const loadBankLoan = useLoanStore((s) => s.loadBankLoan)
+  const borrowers = useLoanStore((s) => s.borrowers)
   const toast = useUiStore((s) => s.toast)
   const setTab = useUiStore((s) => s.setTab)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  // Full-loan import, detected when the PDF is a bank "Schedule Details" report.
+  const [imported, setImported] = useState<ImportedLoan | null>(null)
+  const [scheduleIssues, setScheduleIssues] = useState<string[]>([])
+  const [fronterId, setFronterId] = useState('')
 
   const [backend, setBackend] = useState<{ ok: boolean; aiMode?: string }>({ ok: false })
   const [status, setStatus] = useState<'idle' | 'parsing' | 'done' | 'error'>('idle')
@@ -37,6 +52,9 @@ export function Import() {
     setValidation([])
     setConventions(null)
     setSummary('')
+    setImported(null)
+    setScheduleIssues([])
+    setFronterId(borrowers[0]?.id ?? '')
 
     // Prefer the AI backend (Claude reads + validates); fall back to local regex.
     if (backend.ok) {
@@ -60,11 +78,40 @@ export function Import() {
       setRows(result.rows)
       setRawText(result.rawText)
       setSource('local')
+
+      // If the PDF is a full bank "Schedule Details" report, offer to load the
+      // whole loan — principal, phases, rate timeline, prepayments — not just
+      // the rate rows. All of it stays in the browser; nothing is uploaded.
+      const schedule = parseBankSchedule(result.rawText)
+      const loan = bankScheduleToLoan(schedule)
+      if (loan) {
+        setImported(loan)
+        setScheduleIssues(checkBankSchedule(schedule))
+      }
+
       setStatus('done')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to read the PDF.')
       setStatus('error')
     }
+  }
+
+  const acceptLoan = () => {
+    if (!imported) return
+    const who = fronterId || borrowers[0]?.id
+    if (!who) {
+      toast('Add at least one person on the People tab before loading the loan.', 'error')
+      return
+    }
+    loadBankLoan(imported.loan, imported.prepayments, who)
+    setImported(null)
+    setRows([])
+    setRawText('')
+    setStatus('idle')
+    toast('Loaded the full loan from the bank schedule', 'success', {
+      label: 'View division',
+      run: () => setTab('division'),
+    })
   }
 
   const updateRow = (i: number, patch: Partial<ParsedRateRow>) =>
@@ -102,6 +149,13 @@ export function Import() {
     })
   }
 
+  const Fact = ({ label, value }: { label: string; value: string }) => (
+    <div className="rounded-lg border border-surface0 bg-mantle/40 px-3 py-2">
+      <p className="text-xs uppercase tracking-wide text-subtext0">{label}</p>
+      <p className="mt-0.5 text-sm font-medium text-text tnum">{value}</p>
+    </div>
+  )
+
   const vBanner = (v: AiValidation, i: number) => (
     <Banner key={i} kind={v.level === 'error' ? 'error' : v.level === 'warning' ? 'warning' : 'info'}>
       {v.message}
@@ -113,8 +167,10 @@ export function Import() {
       <div>
         <h1 className="text-xl font-semibold text-text">Import bank PDF</h1>
         <p className="text-sm text-subtext0">
-          Upload a bank sanction/statement PDF. Parsed rates are shown for your review — nothing
-          drives a calculation until you accept.
+          Upload a bank PDF. A full <strong>schedule report</strong> loads the whole loan —
+          principal, phases, rate timeline and lump payments; any other PDF yields just its rate
+          timeline. Everything is shown for review, and nothing drives a calculation until you
+          accept. Parsing runs in your browser — the file is not uploaded.
         </p>
       </div>
 
@@ -149,6 +205,121 @@ export function Import() {
           </div>
         )}
       </Card>
+
+      {status === 'done' && imported && (
+        <Card
+          title="Full loan detected"
+          subtitle="This looks like a bank schedule report — load the whole loan, not just the rates"
+          actions={<Tag color="green">schedule report</Tag>}
+        >
+          {(() => {
+            const f = imported.facts
+            return (
+              <div className="space-y-4">
+                <p className="text-sm text-text">
+                  Borrowed <strong>{formatINR(f.disbursed)}</strong> on{' '}
+                  {formatDate(f.disbursedOn)}, over <strong>{f.installments}</strong> installments
+                  {f.totalPayment != null && (
+                    <>
+                      , repaying <strong>{formatINR(f.totalPayment)}</strong>
+                      {f.grossInterest != null && (
+                        <> — {formatINR(f.grossInterest)} of it interest</>
+                      )}
+                    </>
+                  )}
+                  .
+                </p>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Fact label="Principal" value={formatINR(f.disbursed)} />
+                  <Fact label="Installments" value={String(f.installments)} />
+                  <Fact
+                    label="Grace phase"
+                    value={
+                      f.graceInstallments > 0
+                        ? `${f.graceInstallments} × ${formatINR(f.graceFixedPayment ?? 0)}`
+                        : 'none'
+                    }
+                  />
+                  <Fact
+                    label="EMI phase"
+                    value={
+                      f.emiInstallments > 0
+                        ? `${f.emiInstallments} × ${formatINR(f.emiAmount ?? 0)}`
+                        : 'none'
+                    }
+                  />
+                  <Fact
+                    label="Rate timeline"
+                    value={
+                      f.rateChanges > 0
+                        ? `${f.rateChanges} step${f.rateChanges === 1 ? '' : 's'} · ${f.firstRatePct}%→${f.lastRatePct}%`
+                        : '—'
+                    }
+                  />
+                  <Fact
+                    label="Broken-period interest"
+                    value={f.brokenPeriodInterest ? formatINR(f.brokenPeriodInterest) : 'none'}
+                  />
+                  <Fact label="Lump payments" value={String(f.lumpPayments)} />
+                  <Fact label="Rounding" value="whole rupee" />
+                </div>
+
+                {scheduleIssues.length === 0 ? (
+                  <Banner kind="success">
+                    The parse reconciles against the report's own summary totals.
+                  </Banner>
+                ) : (
+                  <Banner kind="warning">
+                    The parse does not fully reconcile — load it, but check the figures:
+                    <ul className="mt-1 list-disc pl-5">
+                      {scheduleIssues.map((p, i) => (
+                        <li key={i}>{p}</li>
+                      ))}
+                    </ul>
+                  </Banner>
+                )}
+
+                {f.lumpPayments > 0 && (
+                  <Field
+                    label="Who fronted the lump payment(s)?"
+                    hint="The person whose account the bank debited — you can reassign later on the Ledger."
+                    className="max-w-xs"
+                  >
+                    <Select value={fronterId} onChange={(e) => setFronterId(e.target.value)}>
+                      {borrowers.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                )}
+
+                <Banner kind="info">
+                  This overwrites the current loan setup (principal, rate timeline, phases) and
+                  replaces any previously imported lump payments. Your people and hand-entered
+                  payments are kept. Everything runs in your browser — nothing is uploaded.
+                </Banner>
+
+                <div className="flex gap-2">
+                  <Button
+                    variant="primary"
+                    disabled={borrowers.length === 0}
+                    onClick={acceptLoan}
+                  >
+                    Load this loan
+                  </Button>
+                  <Button onClick={() => setImported(null)}>Just the rates instead</Button>
+                </div>
+                {borrowers.length === 0 && (
+                  <p className="text-xs text-red">Add at least one person on the People tab first.</p>
+                )}
+              </div>
+            )
+          })()}
+        </Card>
+      )}
 
       {status === 'done' && (
         <>

@@ -22,5 +22,8 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  /* Local-only harnesses that run against the private loan documents. They are
+     gitignored, use Node APIs, and must not break the app build. */
+  "exclude": ["src/**/*.localcheck.ts"]
 }

@@ -1,0 +1,39 @@
+/**
+ * Derives the pooled-division result and the settlement position from store
+ * state, memoized on the inputs.
+ *
+ * Parallel to `useLoanResult`, not a replacement for it: the two model
+ * different arrangements (independent sub-loans vs one shared balance), and the
+ * existing pages keep using the original.
+ */
+import { useMemo } from 'react'
+import { computePool, computeSettlement } from '../engine'
+import type { PoolResult, SettlementReport } from '../engine'
+import { useLoanStore } from '../store/useLoanStore'
+
+export function usePoolResult(): PoolResult {
+  const loan = useLoanStore((s) => s.loan)
+  const borrowers = useLoanStore((s) => s.borrowers)
+  const payments = useLoanStore((s) => s.payments)
+  return useMemo(
+    () => computePool({ loan, borrowers, payments }),
+    [loan, borrowers, payments],
+  )
+}
+
+export function useSettlementReport(pool: PoolResult): SettlementReport {
+  const borrowers = useLoanStore((s) => s.borrowers)
+  const payments = useLoanStore((s) => s.payments)
+  const settlements = useLoanStore((s) => s.settlements)
+  const asOf = useLoanStore((s) => s.asOf)
+  return useMemo(
+    () => computeSettlement(pool, borrowers, payments, settlements, asOf),
+    [pool, borrowers, payments, settlements, asOf],
+  )
+}
+
+/** Rows up to the reference date — "what has actually happened so far". */
+export function usePoolToDate(pool: PoolResult): PoolResult['rows'] {
+  const asOf = useLoanStore((s) => s.asOf)
+  return useMemo(() => pool.rows.filter((r) => r.dueDate <= asOf), [pool, asOf])
+}

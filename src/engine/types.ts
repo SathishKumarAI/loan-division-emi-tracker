@@ -17,6 +17,13 @@ export type InterestType = 'reducing' | 'flat'
 export type DayCount = 'monthly' | 'daily365'
 
 /**
+ * Rounding granularity for each period's money figures.
+ * Indian retail banks commonly post whole rupees on the statement; the engine
+ * defaults to paise. Set `rupee` when reconciling against such a schedule.
+ */
+export type RoundTo = 'paise' | 'rupee'
+
+/**
  * What happens to a person's schedule when the rate changes mid-tenure.
  * - TENURE: keep EMI, extend/shorten the number of installments (Indian default)
  * - EMI: keep the tenure, recompute the EMI on the outstanding balance
@@ -68,6 +75,60 @@ export interface Payment {
   /** For prepayment: how to apply the surplus. */
   applyAs?: ResetStrategy
   note?: string
+  /**
+   * Where the money actually went. `'bank'` means it hit the loan account; a
+   * borrower id means it was a reimbursement routed through that person, who
+   * paid the bank on everyone's behalf. Absent is treated as `'bank'` so
+   * payments recorded before this field existed keep their meaning.
+   */
+  paidTo?: 'bank' | string
+  /** Bank/UPI reference (UTR, transaction id) for auditability. */
+  ref?: string
+}
+
+/**
+ * A person-to-person reimbursement.
+ *
+ * When one borrower services the whole bank installment, the others owe them
+ * their share. Settlements record those transfers so the app can show who is
+ * ahead and who is behind. They never touch the loan balance — only the
+ * position between people.
+ */
+export interface Settlement {
+  id: string
+  fromBorrowerId: string
+  toBorrowerId: string
+  date: string
+  amount: number
+  note?: string
+  /** Bank/UPI reference (UTR, transaction id). */
+  ref?: string
+}
+
+/**
+ * A repayment regime covering a contiguous run of installments.
+ *
+ * Real loans switch regimes mid-life: a moratorium where only a token amount is
+ * paid and the unpaid interest is capitalized, followed by full EMI. Phases make
+ * that explicit instead of hiding it in the rate timeline.
+ */
+export interface LoanPhase {
+  id: string
+  kind: 'grace' | 'emi'
+  /** ISO date this phase takes effect. */
+  startDate: string
+  /**
+   * grace: the fixed amount actually paid each period.
+   * emi:   the contractual installment, or null to let the engine solve for it.
+   */
+  fixedPayment: number | null
+  /**
+   * grace only — interest not covered by `fixedPayment` is added to the
+   * principal. This is deliberate negative amortization and is allowed ONLY
+   * here; `amortize()` still blocks it outright.
+   */
+  capitalizeShortfall: boolean
+  note?: string
 }
 
 /** The master loan configuration. */
@@ -85,6 +146,22 @@ export interface MasterLoan {
   /** Cap on total installments for the COMBINATION strategy. */
   maxTenureMonths: number
   rateTimeline: RateChange[]
+  /**
+   * Repayment regimes in date order. Only the pool engine reads these; when
+   * absent the loan behaves exactly as before (single EMI regime throughout).
+   */
+  phases?: LoanPhase[]
+  /** Period rounding granularity. Absent means `'paise'`. */
+  roundTo?: RoundTo
+  /**
+   * Interest accrued between disbursement and the first installment anchor.
+   *
+   * A loan disbursed on the 7th but billed on the 10th accrues three stub days
+   * the regular monthly cycle does not cover. Banks bill that separately (often
+   * labelled broken-period interest) and fold it into the first installment.
+   * Omitting it makes every later balance drift low.
+   */
+  brokenPeriodInterest?: number
 }
 
 /** One row of an amortization schedule — an accountant's worksheet line. */
@@ -168,6 +245,92 @@ export interface LoanResult {
     sumOfPersonsInterest: number
     /** Absolute drift between the two (rounding residue). */
     drift: number
+    ok: boolean
+  }
+  warnings: string[]
+}
+
+/* ------------------------------------------------------------------------- *
+ * Pooled division — one bank balance, interest re-divided across people.
+ *
+ * The bank charges interest on a single outstanding balance. That charge is
+ * split across the borrowers in proportion to what each of them still owes at
+ * the start of the period, so whoever repays faster carries less of the future
+ * interest. This is a different model from `LoanResult`, where each person runs
+ * an independent sub-loan; both are kept because both are legitimate.
+ * ------------------------------------------------------------------------- */
+
+/** One borrower's slice of a single pooled period. */
+export interface PoolShare {
+  borrowerId: string
+  openingBalance: number
+  /** This person's share of the pool's opening balance, percent. */
+  sharePct: number
+  /** Pro-rata slice of the pool's interest for the period. */
+  interest: number
+  /** What this person actually paid towards the period. */
+  paid: number
+  /** Principal repaid (0 while interest is being capitalized). */
+  principal: number
+  /** Interest not covered by `paid`, added to this person's balance. */
+  capitalized: number
+  closingBalance: number
+}
+
+/** One pooled period — what the bank charged, and how it divided. */
+export interface PoolRow {
+  index: number
+  dueDate: string
+  phaseKind: 'grace' | 'emi'
+  annualRatePct: number
+  monthlyRatePct: number
+  openingBalance: number
+  interest: number
+  /** Total actually paid this period, across everyone plus any lump sums. */
+  payment: number
+  /** Net principal reduction; 0 while the balance is growing. */
+  principal: number
+  capitalized: number
+  closingBalance: number
+  rateChanged: boolean
+  isFinal: boolean
+  cumulativeInterest: number
+  cumulativePrincipal: number
+  cumulativeCapitalized: number
+  shares: PoolShare[]
+}
+
+/** Lifetime totals for one person under the pooled model. */
+export interface PoolBorrowerTotals {
+  borrowerId: string
+  /** Share of the original disbursement. */
+  openingPrincipal: number
+  /** Interest charged to this person across the whole schedule. */
+  interestBorne: number
+  capitalized: number
+  principalRepaid: number
+  paid: number
+  outstanding: number
+}
+
+/** Top-level result of the pooled simulation. */
+export interface PoolResult {
+  rows: PoolRow[]
+  traces: RowTrace[]
+  disbursed: number
+  /** Highest the balance ever reached, and when — the capitalization peak. */
+  peakBalance: number
+  peakBalanceDate: string
+  totalInterest: number
+  totalCapitalized: number
+  totalPaid: number
+  actualTenureMonths: number
+  perBorrower: PoolBorrowerTotals[]
+  reconciliation: {
+    /** Per-person balances sum to the pool balance on every row. */
+    sharesSumToPool: boolean
+    /** Largest absolute drift seen on any row (rounding residue). */
+    maxRowDrift: number
     ok: boolean
   }
   warnings: string[]
