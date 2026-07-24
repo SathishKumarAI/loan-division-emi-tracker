@@ -7,8 +7,8 @@
  * existing pages keep using the original.
  */
 import { useMemo } from 'react'
-import { computePool, computeSettlement } from '../engine'
-import type { PoolResult, SettlementReport } from '../engine'
+import { computePool, computeSettlement, computeCounterfactual, computeRateShocks } from '../engine'
+import type { PoolResult, SettlementReport, Counterfactual, RateShock } from '../engine'
 import { useLoanStore } from '../store/useLoanStore'
 
 export function usePoolResult(): PoolResult {
@@ -18,6 +18,28 @@ export function usePoolResult(): PoolResult {
   return useMemo(
     () => computePool({ loan, borrowers, payments }),
     [loan, borrowers, payments],
+  )
+}
+
+/** Counterfactual scenarios + Shapley cost-driver split, memoized on inputs. */
+export function useCounterfactual(): Counterfactual {
+  const loan = useLoanStore((s) => s.loan)
+  const borrowers = useLoanStore((s) => s.borrowers)
+  const payments = useLoanStore((s) => s.payments)
+  return useMemo(
+    () => computeCounterfactual({ loan, borrowers, payments }),
+    [loan, borrowers, payments],
+  )
+}
+
+/** Whole-life interest sensitivity under a set of rate shocks. */
+export function useRateShocks(bpsList?: number[]): RateShock[] {
+  const loan = useLoanStore((s) => s.loan)
+  const borrowers = useLoanStore((s) => s.borrowers)
+  const payments = useLoanStore((s) => s.payments)
+  return useMemo(
+    () => computeRateShocks({ loan, borrowers, payments }, bpsList),
+    [loan, borrowers, payments, bpsList],
   )
 }
 

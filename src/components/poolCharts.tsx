@@ -281,3 +281,56 @@ export function CrossoverChart({ pool }: { pool: PoolResult }) {
     </ResponsiveContainer>
   )
 }
+
+/**
+ * Total interest under each counterfactual — the real loan against the three
+ * what-ifs. The gap between "As it happened" and "Plain fixed-rate loan" is the
+ * excess the cost-driver split then explains.
+ */
+export function ScenarioInterestBars({
+  scenarios,
+}: {
+  scenarios: { label: string; totalInterest: number; totalCapitalized: number }[]
+}) {
+  const data = scenarios.map((s) => ({
+    name: s.label,
+    Interest: s.totalInterest - s.totalCapitalized,
+    Capitalized: s.totalCapitalized,
+  }))
+  return (
+    <ResponsiveContainer width="100%" height={260}>
+      <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={GRID} vertical={false} />
+        <XAxis dataKey="name" stroke={AXIS} fontSize={11} interval={0} />
+        <YAxis stroke={AXIS} fontSize={11} tickFormatter={formatINRCompact} width={70} />
+        <Tooltip {...tip} formatter={(v) => formatINR(Number(v))} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
+        <Bar dataKey="Interest" stackId="s" fill="var(--color-interest)" />
+        <Bar dataKey="Capitalized" stackId="s" fill="var(--color-red)" />
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}
+
+/**
+ * Extra interest the whole pool pays at each rate shock — the sensitivity of
+ * total cost to the rate level.
+ */
+export function RateShockBars({
+  shocks,
+}: {
+  shocks: { label: string; totalInterestDelta: number }[]
+}) {
+  const data = shocks.map((s) => ({ name: s.label, 'Extra interest': s.totalInterestDelta }))
+  return (
+    <ResponsiveContainer width="100%" height={240}>
+      <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={GRID} vertical={false} />
+        <XAxis dataKey="name" stroke={AXIS} fontSize={12} />
+        <YAxis stroke={AXIS} fontSize={11} tickFormatter={formatINRCompact} width={70} />
+        <Tooltip {...tip} formatter={(v) => formatINR(Number(v))} />
+        <Bar dataKey="Extra interest" fill="var(--color-peach)" />
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}

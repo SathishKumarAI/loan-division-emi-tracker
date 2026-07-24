@@ -14,6 +14,7 @@ export type Tab =
   | 'ledger'
   | 'settlement'
   | 'closure'
+  | 'insights'
   | 'payments'
   | 'scenarios'
   | 'import'

@@ -42,6 +42,7 @@ export function CommandPalette() {
       go('ledger', 'Go to Ledger'),
       go('settlement', 'Go to Settlement'),
       go('closure', 'Go to Closure'),
+      go('insights', 'Go to Insights'),
       go('payments', 'Go to Payments'),
       go('scenarios', 'Go to Scenarios'),
       go('import', 'Go to Import PDF'),
