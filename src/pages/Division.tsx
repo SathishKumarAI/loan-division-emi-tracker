@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { usePoolResult } from '../lib/usePoolResult'
 import { Banner, Tag, Button, Select, Field, EmptyState } from '../components/ui'
-import { PageHeader, Section } from '../components/layout'
+import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { PoolBalanceChart, ContributionTimeline } from '../components/poolCharts'
 import { TableToolbar, SortHeader } from '../components/TableToolbar'
@@ -167,9 +167,9 @@ export function Division() {
             {pool.rows.length !== rows.length && ` (of ${pool.rows.length} total)`}.
           </p>
         </div>
-        <div className="overflow-auto rounded-lg border border-surface0">
-          <table className="w-full text-sm tnum">
-            <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
+        <div className="overflow-x-auto rounded-xl border border-surface0">
+          <table className="w-full border-collapse text-sm">
+            <thead className="bg-mantle">
               <tr>
                 <SortHeader label="#" sortKey="index" sort={sort} onSort={onSort} />
                 <SortHeader label="Due" sortKey="dueDate" sort={sort} onSort={onSort} />
@@ -177,7 +177,7 @@ export function Division() {
                 <SortHeader label="Opening pool" sortKey="openingBalance" sort={sort} onSort={onSort} align="right" />
                 <SortHeader label="Pool interest" sortKey="interest" sort={sort} onSort={onSort} align="right" />
                 {borrowers.map((b) => (
-                  <th key={b.id} className="px-3 py-2 text-right">
+                  <th key={b.id} scope="col" className="t-label px-3 py-2.5 text-right text-overlay0">
                     {b.name}
                   </th>
                 ))}
@@ -195,21 +195,21 @@ export function Division() {
                       r.capitalized > 0 ? 'bg-red/5' : r.dueDate <= asOf ? '' : 'text-subtext0'
                     }`}
                   >
-                    <td className="px-3 py-2">{r.index}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{formatMonthYear(r.dueDate)}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2.5 tnum">{r.index}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">{formatMonthYear(r.dueDate)}</td>
+                    <td className="px-3 py-2.5">
                       <span className="flex items-center gap-1.5">
-                        {r.annualRatePct}%
+                        <span className="tnum">{r.annualRatePct}%</span>
                         {r.rateChanged && <Tag color="yellow">reset</Tag>}
                         {r.phaseKind === 'grace' && <Tag color="red">grace</Tag>}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right">{formatINR(r.openingBalance)}</td>
-                    <td className="px-3 py-2 text-right font-medium">{formatINR(r.interest)}</td>
+                    <td className="t-figure px-3 py-2.5 text-right text-[0.8125rem]">{formatINR(r.openingBalance)}</td>
+                    <td className="t-figure px-3 py-2.5 text-right text-[0.8125rem] font-semibold">{formatINR(r.interest)}</td>
                     {borrowers.map((b) => {
                       const s = r.shares.find((x) => x.borrowerId === b.id)
                       return (
-                        <td key={b.id} className="px-3 py-2 text-right">
+                        <td key={b.id} className="t-figure px-3 py-2.5 text-right text-[0.8125rem]">
                           {s ? (
                             <>
                               <span>{formatINR(s.interest)}</span>
@@ -223,8 +223,8 @@ export function Division() {
                         </td>
                       )
                     })}
-                    <td className="px-3 py-2 text-right">{formatINR(r.closingBalance)}</td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="t-figure px-3 py-2.5 text-right text-[0.8125rem]">{formatINR(r.closingBalance)}</td>
+                    <td className="px-3 py-2.5 text-right">
                       <Button
                         variant="ghost"
                         aria-expanded={isOpen}
@@ -261,15 +261,15 @@ export function Division() {
             */}
             <tfoot>
               <tr className="border-t-2 border-surface1 font-semibold">
-                <td className="px-3 py-2" colSpan={3}>
+                <td className="px-3 py-2.5" colSpan={3}>
                   Total · {rows.length} {rows.length === 1 ? 'period' : 'periods'}
                 </td>
-                <td className="px-3 py-2 text-right text-overlay0">—</td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-3 py-2.5 text-right text-overlay0">—</td>
+                <td className="t-figure px-3 py-2.5 text-right text-[0.8125rem]">
                   {formatINR(rows.reduce((a, r) => a + r.interest, 0))}
                 </td>
                 {borrowers.map((b) => (
-                  <td key={b.id} className="px-3 py-2 text-right">
+                  <td key={b.id} className="t-figure px-3 py-2.5 text-right text-[0.8125rem]">
                     {formatINR(
                       rows.reduce(
                         (a, r) => a + (r.shares.find((x) => x.borrowerId === b.id)?.interest ?? 0),
@@ -278,7 +278,7 @@ export function Division() {
                     )}
                   </td>
                 ))}
-                <td className="px-3 py-2 text-right text-overlay0">—</td>
+                <td className="px-3 py-2.5 text-right text-overlay0">—</td>
                 <td className="px-3 py-2" />
               </tr>
             </tfoot>
@@ -299,43 +299,39 @@ export function Division() {
       </Section>
 
       <Section boxed title="Lifetime totals per person" hint="Their share of everything this loan costs">
-        <div className="overflow-auto rounded-lg border border-surface0">
-          <table className="w-full text-sm tnum">
-            <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-              <tr>
-                <th className="px-3 py-2">Person</th>
-                <th className="px-3 py-2 text-right">Opening principal</th>
-                <th className="px-3 py-2 text-right">Interest borne</th>
-                <th className="px-3 py-2 text-right">Of which capitalized</th>
-                <th className="px-3 py-2 text-right">Total they repay</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pool.perBorrower.map((t) => (
-                <tr key={t.borrowerId} className="border-t border-surface0">
-                  <td className="px-3 py-2 font-medium">{nameOf(t.borrowerId)}</td>
-                  <td className="px-3 py-2 text-right">{formatINR(t.openingPrincipal)}</td>
-                  <td className="px-3 py-2 text-right text-peach">{formatINR(t.interestBorne)}</td>
-                  <td className="px-3 py-2 text-right text-red">{formatINR(t.capitalized)}</td>
-                  <td className="px-3 py-2 text-right font-semibold">
-                    {formatINR(t.openingPrincipal + t.interestBorne)}
-                  </td>
-                </tr>
-              ))}
-              <tr className="border-t-2 border-surface1 bg-mantle/50 font-semibold">
-                <td className="px-3 py-2">Total</td>
-                <td className="px-3 py-2 text-right">{formatINR(pool.disbursed)}</td>
-                <td className="px-3 py-2 text-right text-peach">{formatINR(pool.totalInterest)}</td>
-                <td className="px-3 py-2 text-right text-red">
-                  {formatINR(pool.totalCapitalized)}
-                </td>
-                <td className="px-3 py-2 text-right">
-                  {formatINR(pool.disbursed + pool.totalInterest)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="What the whole loan costs each person over its life"
+          head={
+            <>
+              <Th>Person</Th>
+              <Th align="right">Opening principal</Th>
+              <Th align="right">Interest borne</Th>
+              <Th align="right">Of which capitalized</Th>
+              <Th align="right">Total they repay</Th>
+            </>
+          }
+          foot={
+            <tr className="font-semibold">
+              <Cell>Total</Cell>
+              <Num>{formatINR(pool.disbursed)}</Num>
+              <Num accent="interest">{formatINR(pool.totalInterest)}</Num>
+              <Num accent="red">{formatINR(pool.totalCapitalized)}</Num>
+              <Num>{formatINR(pool.disbursed + pool.totalInterest)}</Num>
+            </tr>
+          }
+        >
+          {pool.perBorrower.map((t) => (
+            <tr key={t.borrowerId}>
+              <Cell className="font-medium">{nameOf(t.borrowerId)}</Cell>
+              <Num>{formatINR(t.openingPrincipal)}</Num>
+              <Num accent="interest">{formatINR(t.interestBorne)}</Num>
+              <Num accent="red">{formatINR(t.capitalized)}</Num>
+              <Num className="font-semibold">
+                {formatINR(t.openingPrincipal + t.interestBorne)}
+              </Num>
+            </tr>
+          ))}
+        </DataTable>
       </Section>
 
       {pool.warnings.length > 0 && (

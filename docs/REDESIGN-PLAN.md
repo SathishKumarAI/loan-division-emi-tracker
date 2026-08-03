@@ -107,14 +107,22 @@ Each batch is verified in the browser at desktop and 390px, in both themes, befo
   stat rows on People now use the inline figure treatment.
 - **Batch 4 — Setup & data. DONE.** Loan Setup, Import PDF, Reports, History converted to `Section`.
 
-### Deliberately left as they are
+### The two interactive tables — treatment applied, structure kept
 
-- `ScheduleTable` keeps its own markup: it renders a dense table on md+ and a card-per-row layout
-  below, which `DataTable` does not model. It reads correctly and rewriting it would risk the mobile
-  path for no visible gain.
-- The Division worksheet keeps its own `<table>` because its headers are the interactive
-  `SortHeader` control and its rows expand into a per-row worksheet — neither fits `DataTable`'s
-  shape. It picked up the new type scale and figure treatment regardless.
+`DataTable` models a plain table. Two tables in the app are not plain, so they keep their own markup
+and take the treatment directly instead:
+
+- **`ScheduleTable`** renders a dense table on md+ and a card-per-row layout below, and every row
+  expands into a worksheet. Its own `Th`/`Td` now carry the `t-label` and `t-figure` classes, so it
+  matches `DataTable` cell for cell — mono tabular figures right-aligned, tracked-caps headers — with
+  the responsive and expand behaviour untouched. The phone cards use the inline figure treatment.
+- **The Division worksheet** has interactive `SortHeader` cells and rows that expand into a per-row
+  derivation. Same approach: `SortHeader` adopts `t-label`, the figure cells adopt `t-figure`, and
+  `aria-sort` moved from the button onto the `<th>` where it belongs. Division's *lifetime totals*
+  table was plain, so that one did move to `DataTable`.
+
+Every table in the app now shares one visual treatment. No cell is left on the pre-redesign
+padding — verified in the DOM across all fifteen pages in both themes.
 
 ## Quality floor (not negotiable)
 

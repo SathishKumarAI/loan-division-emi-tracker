@@ -174,35 +174,33 @@ export function Insights() {
         hint="What total interest becomes if every rate had been higher across the loan's life"
       >
         <RateShockBars shocks={shocks} />
-        <div className="mt-4 overflow-auto rounded-lg border border-surface0">
-          <table className="w-full text-sm tnum">
-            <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-              <tr>
-                <th className="px-3 py-2">Shock</th>
-                <th className="px-3 py-2 text-right">Total interest</th>
-                <th className="px-3 py-2 text-right">Extra vs now</th>
-                <th className="px-3 py-2 text-right">Balance peak</th>
+        <div className="mt-4">
+          <DataTable
+            caption="Total interest and balance peak under each uniform rate shift"
+            head={
+              <>
+                <Th>Shock</Th>
+                <Th align="right">Total interest</Th>
+                <Th align="right">Extra vs now</Th>
+                <Th align="right">Balance peak</Th>
+              </>
+            }
+          >
+            <tr>
+              <Cell className="font-medium">As it is</Cell>
+              <Num>{formatINR(actual.totalInterest)}</Num>
+              <Num className="!text-subtext0">—</Num>
+              <Num>{formatINR(actual.peakBalance)}</Num>
+            </tr>
+            {shocks.map((s) => (
+              <tr key={s.deltaBps}>
+                <Cell className="font-medium">{s.label}</Cell>
+                <Num>{formatINR(s.totalInterest)}</Num>
+                <Num accent="interest">+{formatINR(s.totalInterestDelta)}</Num>
+                <Num>{formatINR(s.peakBalance)}</Num>
               </tr>
-            </thead>
-            <tbody>
-              <tr className="border-t border-surface0">
-                <td className="px-3 py-2 font-medium">As it is</td>
-                <td className="px-3 py-2 text-right">{formatINR(actual.totalInterest)}</td>
-                <td className="px-3 py-2 text-right text-subtext0">—</td>
-                <td className="px-3 py-2 text-right">{formatINR(actual.peakBalance)}</td>
-              </tr>
-              {shocks.map((s) => (
-                <tr key={s.deltaBps} className="border-t border-surface0">
-                  <td className="px-3 py-2 font-medium">{s.label}</td>
-                  <td className="px-3 py-2 text-right">{formatINR(s.totalInterest)}</td>
-                  <td className="px-3 py-2 text-right text-peach">
-                    +{formatINR(s.totalInterestDelta)}
-                  </td>
-                  <td className="px-3 py-2 text-right">{formatINR(s.peakBalance)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </DataTable>
         </div>
         <p className="mt-3 text-xs text-subtext0">
           A whole-life uniform shift: it asks how exposed the total cost is to the rate level, the

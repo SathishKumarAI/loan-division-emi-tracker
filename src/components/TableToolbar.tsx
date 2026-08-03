@@ -102,11 +102,17 @@ export function SortHeader({
   const active = sort.key === sortKey
   const caret = active ? (sort.dir === 'asc' ? '▲' : '▼') : ''
   return (
-    <th className={`px-3 py-2 ${align === 'right' ? 'text-right' : 'text-left'}`}>
+    // aria-sort belongs on the header cell, not the button inside it.
+    <th
+      scope="col"
+      aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={`px-3 py-2.5 ${align === 'right' ? 'text-right' : 'text-left'}`}
+    >
       <button
         onClick={() => onSort(sortKey)}
-        className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-text"
-        aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+        className={`t-label inline-flex items-center gap-1 hover:text-text ${
+          active ? 'text-text' : 'text-overlay0'
+        }`}
       >
         <span>{label}</span>
         <span className="text-[9px] text-primary">{caret}</span>
