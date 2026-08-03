@@ -1,8 +1,9 @@
 import { useLoanResult } from '../lib/useLoanResult'
 import { useLoanStore } from '../store/useLoanStore'
 import { deriveMilestones } from '../lib/milestones'
-import { Card, Button, Tag } from './ui'
+import { Button, Tag } from './ui'
 import { formatDate } from '../lib/format'
+import { Section } from './layout'
 
 export function Milestones() {
   const result = useLoanResult()
@@ -21,9 +22,10 @@ export function Milestones() {
   }
 
   return (
-    <Card
+    <Section
+      boxed
       title="Milestones"
-      subtitle="Progress markers across the loan"
+      hint="Progress markers across the loan"
       actions={
         nextUp ? (
           <Button onClick={notifyNext} aria-label="Notify me of the next milestone">
@@ -50,6 +52,6 @@ export function Milestones() {
         ))}
         {milestones.length === 0 && <li className="text-sm text-subtext0">No milestones yet.</li>}
       </ul>
-    </Card>
+    </Section>
   )
 }

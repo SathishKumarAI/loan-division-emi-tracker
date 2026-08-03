@@ -9,8 +9,8 @@
 import { useMemo, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { usePoolResult } from '../lib/usePoolResult'
-import { Card, Banner, Input, Field, Select, EmptyState } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Banner, Input, Field, Select, EmptyState } from '../components/ui'
+import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { ClosureCurveChart } from '../components/poolCharts'
 import { analyzeClosure, closureCurve, formatINR } from '../engine'
@@ -52,7 +52,7 @@ export function Closure() {
     <div className="space-y-4">
       <Header />
 
-      <Card title="Close the loan on" subtitle="Pick any date to see the payoff and what it saves">
+      <Section boxed title="Close the loan on" hint="Pick any date to see the payoff and what it saves">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Closure date" className="w-48">
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -71,7 +71,7 @@ export function Closure() {
             </Select>
           </Field>
         </div>
-      </Card>
+      </Section>
 
       {analysis.payoff <= 0 ? (
         <Banner kind="success">
@@ -117,70 +117,61 @@ export function Closure() {
             {formatINR(analysis.interestIfHeldToTerm - analysis.costOfCredit)} less.
           </Banner>
 
-          <Card title="Cost of closing, by date" subtitle="Payoff falls and saving shrinks as you approach term">
+          <Section boxed title="Cost of closing, by date" hint="Payoff falls and saving shrinks as you approach term">
             <ClosureCurveChart curve={curve} selectedIndex={analysis.atInstallment ?? undefined} />
-          </Card>
+          </Section>
 
-          <Card
+          <Section
+            boxed
             title="What each person settles"
-            subtitle="Their share of the payoff and the interest they avoid"
+            hint="Their share of the payoff and the interest they avoid"
           >
-            <div className="overflow-auto rounded-lg border border-surface0">
-              <table className="w-full text-sm tnum">
-                <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-                  <tr>
-                    <th className="px-3 py-2">Person</th>
-                    <th className="px-3 py-2 text-right">Payoff</th>
-                    <th className="px-3 py-2 text-right">Interest borne so far</th>
-                    <th className="px-3 py-2 text-right">Interest they save</th>
-                    {analysis.charge > 0 && <th className="px-3 py-2 text-right">Charge</th>}
-                    <th className="px-3 py-2 text-right">Total to settle</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {analysis.perBorrower.map((p) => (
-                    <tr key={p.borrowerId} className="border-t border-surface0">
-                      <td className="px-3 py-2 font-medium">{nameOf(p.borrowerId)}</td>
-                      <td className="px-3 py-2 text-right">{formatINR(p.payoff)}</td>
-                      <td className="px-3 py-2 text-right text-peach">
-                        {formatINR(p.interestBorneToDate)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-green">{formatINR(p.interestSaved)}</td>
-                      {analysis.charge > 0 && (
-                        <td className="px-3 py-2 text-right text-red">{formatINR(p.charge)}</td>
-                      )}
-                      <td className="px-3 py-2 text-right font-semibold">
-                        {formatINR(p.totalToSettle)}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="border-t-2 border-surface1 bg-mantle/50 font-semibold">
-                    <td className="px-3 py-2">Total</td>
-                    <td className="px-3 py-2 text-right">{formatINR(analysis.payoff)}</td>
-                    <td className="px-3 py-2 text-right text-peach">
-                      {formatINR(analysis.interestToDate)}
-                    </td>
-                    <td className="px-3 py-2 text-right text-green">
-                      {formatINR(analysis.interestSaved)}
-                    </td>
-                    {analysis.charge > 0 && (
-                      <td className="px-3 py-2 text-right text-red">{formatINR(analysis.charge)}</td>
-                    )}
-                    <td className="px-3 py-2 text-right">{formatINR(analysis.totalToClose)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </Card>
+            <DataTable
+              caption="What each person pays to close, and what closing saves them"
+              head={
+                <>
+                  <Th>Person</Th>
+                  <Th align="right">Payoff</Th>
+                  <Th align="right">Interest borne so far</Th>
+                  <Th align="right">Interest they save</Th>
+                  {analysis.charge > 0 ? <Th align="right">Charge</Th> : null}
+                  <Th align="right">Total to settle</Th>
+                </>
+              }
+              foot={
+                <tr className="font-semibold">
+                  <Cell>Total</Cell>
+                  <Num>{formatINR(analysis.payoff)}</Num>
+                  <Num accent="interest">{formatINR(analysis.interestToDate)}</Num>
+                  <Num accent="green">{formatINR(analysis.interestSaved)}</Num>
+                  {analysis.charge > 0 ? (
+                    <Num accent="red">{formatINR(analysis.charge)}</Num>
+                  ) : null}
+                  <Num>{formatINR(analysis.totalToClose)}</Num>
+                </tr>
+              }
+            >
+              {analysis.perBorrower.map((p) => (
+                <tr key={p.borrowerId}>
+                  <Cell className="font-medium">{nameOf(p.borrowerId)}</Cell>
+                  <Num>{formatINR(p.payoff)}</Num>
+                  <Num accent="interest">{formatINR(p.interestBorneToDate)}</Num>
+                  <Num accent="green">{formatINR(p.interestSaved)}</Num>
+                  {analysis.charge > 0 ? <Num accent="red">{formatINR(p.charge)}</Num> : null}
+                  <Num className="font-semibold">{formatINR(p.totalToSettle)}</Num>
+                </tr>
+              ))}
+            </DataTable>
+          </Section>
 
           {analysis.notes.length > 0 && (
-            <Card title="Notes">
+            <Section boxed title="Notes">
               <ul className="space-y-1.5 text-sm text-subtext0">
                 {analysis.notes.map((n, i) => (
                   <li key={i}>• {n}</li>
                 ))}
               </ul>
-            </Card>
+            </Section>
           )}
         </>
       )}

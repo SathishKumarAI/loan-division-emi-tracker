@@ -4,8 +4,8 @@ import type { PersistedState } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
 import { backendHealthy, saveDataset, getDataset } from '../lib/api'
-import { Card, Button, Banner, Tag } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Button, Banner, Tag } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 import { formatINR, activeAnnualRate } from '../engine'
 import { cmpISO } from '../engine'
 import { exportStatementPDF, exportICS, exportJSON } from '../lib/export'
@@ -100,7 +100,7 @@ export function Reports() {
           answers="Per-person statements to hand over, calendar reminders for the due dates, and a full backup of everything in the app."
         />
 
-      <Card title="Per-person statements" subtitle={`As of ${formatDate(asOf)} — principal & interest recovered, EMIs left, current APR`}>
+      <Section boxed title="Per-person statements" hint={`As of ${formatDate(asOf)} — principal & interest recovered, EMIs left, current APR`}>
         <div className="space-y-2">
           {result.borrowers.map(({ borrower: b, schedule, allocatedPrincipal }) => {
             const startDate = b.startDate ?? loan.startDate
@@ -140,9 +140,9 @@ export function Reports() {
             )
           })}
         </div>
-      </Card>
+      </Section>
 
-      <Card title="Data backup" subtitle="Everything is stored locally in your browser">
+      <Section boxed title="Data backup" hint="Everything is stored locally in your browser">
         <div className="flex flex-wrap gap-2">
           <Button
             variant="primary"
@@ -179,11 +179,12 @@ export function Reports() {
             due dates to Google / Apple / Outlook calendars instead.
           </Banner>
         </div>
-      </Card>
+      </Section>
 
-      <Card
+      <Section
+        boxed
         title="Server storage (optional backend)"
-        subtitle="Persist this dataset on the backend so it survives across browsers/devices"
+        hint="Persist this dataset on the backend so it survives across browsers/devices"
         actions={backendOk ? <Tag color="green">backend online</Tag> : <Tag color="overlay0">backend offline</Tag>}
       >
         {backendOk ? (
@@ -201,7 +202,7 @@ export function Reports() {
             server-side storage and Claude-powered PDF import. The app works fully without it.
           </Banner>
         )}
-      </Card>
+      </Section>
     </div>
   )
 }

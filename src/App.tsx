@@ -112,7 +112,7 @@ export default function App() {
           tabIndex={-1}
           className="min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8"
         >
-          <div className="mx-auto max-w-5xl">
+          <div className="mx-auto max-w-6xl">
             <Suspense fallback={<PageSkeleton />}>
               {tab === 'dashboard' && <Dashboard />}
               {tab === 'story' && <Story />}

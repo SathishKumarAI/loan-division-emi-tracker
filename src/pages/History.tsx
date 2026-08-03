@@ -1,6 +1,6 @@
 import { useAuditStore } from '../store/useAuditStore'
-import { Card, Button, Tag, EmptyState } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Button, Tag, EmptyState } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 
 export function History() {
   const entries = useAuditStore((s) => s.entries)
@@ -26,7 +26,7 @@ export function History() {
         }
       />
 
-      <Card title={`${entries.length} change${entries.length === 1 ? '' : 's'} recorded`}>
+      <Section boxed title={`${entries.length} change${entries.length === 1 ? '' : 's'} recorded`}>
         {entries.length === 0 ? (
           <EmptyState title="No changes recorded yet" hint="Edit the loan or people and changes will appear here." />
         ) : (
@@ -42,7 +42,7 @@ export function History() {
             ))}
           </ul>
         )}
-      </Card>
+      </Section>
     </div>
   )
 }

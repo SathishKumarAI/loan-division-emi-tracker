@@ -1,6 +1,6 @@
 import { useLoanStore } from '../store/useLoanStore'
-import { Card, Button, Input, Select, Field, Banner } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Button, Input, Select, Field, Banner } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 import { formatINR } from '../engine'
 import { formatDate } from '../lib/format'
 
@@ -24,7 +24,7 @@ export function LoanSetup() {
           answers="The loan's own terms — how much, from when, for how long — and the rate timeline everything else is computed from."
         />
 
-      <Card title="Master loan" subtitle="Principal, dates, tenure and frequency">
+      <Section boxed title="Master loan" hint="Principal, dates, tenure and frequency">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field
             label="Principal (₹)"
@@ -55,9 +55,9 @@ export function LoanSetup() {
             />
           </Field>
         </div>
-      </Card>
+      </Section>
 
-      <Card title="Conventions" subtitle="How interest is computed and what happens on a rate reset">
+      <Section boxed title="Conventions" hint="How interest is computed and what happens on a rate reset">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Interest type">
             <Select value={loan.interestType} onChange={(e) => setInterestType(e.target.value as 'reducing' | 'flat')}>
@@ -95,11 +95,12 @@ export function LoanSetup() {
             </Banner>
           </div>
         )}
-      </Card>
+      </Section>
 
-      <Card
+      <Section
+        boxed
         title="Variable-rate timeline"
-        subtitle="Each (effective date, annual rate) drives recomputation from that point"
+        hint="Each (effective date, annual rate) drives recomputation from that point"
         actions={<Button variant="primary" onClick={() => addRateChange()}>+ Add rate change</Button>}
       >
         <div className="space-y-2">
@@ -151,7 +152,7 @@ export function LoanSetup() {
             Prefer to import? Use the “Import PDF” tab to parse a bank statement into this timeline.
           </p>
         )}
-      </Card>
+      </Section>
     </div>
   )
 }

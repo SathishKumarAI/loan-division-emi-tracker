@@ -99,11 +99,22 @@ Each batch is verified in the browser at desktop and 390px, in both themes, befo
   to `PageHeader`/`Section` with mono figures in its prose.
 - **Header system — DONE on all 15 pages.** Every page now opens with the same group eyebrow, `h1`
   and one-line "what this answers", and the command palette navigates from the same `NAV` model.
-- **Batch 2 — The money. TODO (bodies).** Schedule, Division, Insights, Scenarios, Closure still use
-  `Card` for their bodies and hand-rolled `<table>` markup. Convert to `Section` + `DataTable`.
-- **Batch 3 — The people. TODO (bodies).** People, Ledger, Settlement, Payments — same conversion,
-  plus the People cards want the figure treatment on their per-person stats.
-- **Batch 4 — Setup & data. TODO (bodies).** Loan Setup, Import PDF, Reports, History.
+- **Batch 2 — The money. DONE.** Schedule, Division, Insights, Scenarios, Closure converted from
+  `Card` to ruled `Section`; the Insights scenario + per-person tables and the Closure per-person
+  table rebuilt on `DataTable`.
+- **Batch 3 — The people. DONE.** People, Ledger, Settlement, Payments converted; Settlement's
+  positions, the Ledger's movements and the Payments list rebuilt on `DataTable`; the per-person
+  stat rows on People now use the inline figure treatment.
+- **Batch 4 — Setup & data. DONE.** Loan Setup, Import PDF, Reports, History converted to `Section`.
+
+### Deliberately left as they are
+
+- `ScheduleTable` keeps its own markup: it renders a dense table on md+ and a card-per-row layout
+  below, which `DataTable` does not model. It reads correctly and rewriting it would risk the mobile
+  path for no visible gain.
+- The Division worksheet keeps its own `<table>` because its headers are the interactive
+  `SortHeader` control and its rows expand into a per-row worksheet — neither fits `DataTable`'s
+  shape. It picked up the new type scale and figure treatment regardless.
 
 ## Quality floor (not negotiable)
 

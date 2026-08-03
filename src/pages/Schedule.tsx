@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
-import { Card, Button, Select, Field } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Button, Select, Field } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { ScheduleTable } from '../components/ScheduleTable'
 import { formatINR } from '../engine'
@@ -55,9 +55,9 @@ export function Schedule() {
         <KpiCard label="Installments" value={schedule.actualTenureMonths} accent="mauve" />
       </div>
 
-      <Card title={`${name} schedule`} subtitle="Rate-change rows are highlighted; the final row is a residual that closes to ₹0.00">
+      <Section boxed title={`${name} schedule`} hint="Rate-change rows are highlighted; the final row is a residual that closes to ₹0.00">
         <ScheduleTable schedule={schedule} />
-      </Card>
+      </Section>
     </div>
   )
 }

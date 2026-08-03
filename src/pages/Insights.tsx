@@ -10,8 +10,8 @@
  */
 import { useLoanStore } from '../store/useLoanStore'
 import { usePoolResult, useCounterfactual, useRateShocks } from '../lib/usePoolResult'
-import { Card, Banner, EmptyState } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Banner, EmptyState } from '../components/ui'
+import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { ScenarioInterestBars, RateShockBars } from '../components/poolCharts'
 import { formatINR } from '../engine'
@@ -93,82 +93,85 @@ export function Insights() {
         <strong>{formatINR(rateRises.interest)}</strong> is the rate climbing above where it started.
       </Banner>
 
-      <Card
+      <Section
+        boxed
         title="Interest under each scenario"
-        subtitle="The real loan against three what-ifs; the gap is what the split explains"
+        hint="The real loan against three what-ifs; the gap is what the split explains"
       >
         <ScenarioInterestBars scenarios={scenarioList} />
-        <div className="mt-4 overflow-auto rounded-lg border border-surface0">
-          <table className="w-full text-sm tnum">
-            <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-              <tr>
-                <th className="px-3 py-2">Scenario</th>
-                <th className="px-3 py-2 text-right">Total interest</th>
-                <th className="px-3 py-2 text-right">Capitalized</th>
-                <th className="px-3 py-2 text-right">vs baseline</th>
-                <th className="px-3 py-2 text-right">Installments</th>
+        <div className="mt-4">
+          <DataTable
+            caption="Total interest under the real loan and each what-if"
+            head={
+              <>
+                <Th>Scenario</Th>
+                <Th align="right">Total interest</Th>
+                <Th align="right">Capitalized</Th>
+                <Th align="right">vs baseline</Th>
+                <Th align="right">Instalments</Th>
+              </>
+            }
+          >
+            {scenarioList.map((s) => (
+              <tr key={s.key}>
+                <Cell className="font-medium">{s.label}</Cell>
+                <Num>{formatINR(s.totalInterest)}</Num>
+                <Num accent="red">
+                  {s.totalCapitalized > 0 ? formatINR(s.totalCapitalized) : '—'}
+                </Num>
+                <Num className="!text-subtext0">
+                  {s.key === 'baseline'
+                    ? '—'
+                    : `+${formatINR(s.totalInterest - baseline.totalInterest)}`}
+                </Num>
+                <Num>{s.actualTenureMonths}</Num>
               </tr>
-            </thead>
-            <tbody>
-              {scenarioList.map((s) => (
-                <tr key={s.key} className="border-t border-surface0">
-                  <td className="px-3 py-2 font-medium">{s.label}</td>
-                  <td className="px-3 py-2 text-right">{formatINR(s.totalInterest)}</td>
-                  <td className="px-3 py-2 text-right text-red">
-                    {s.totalCapitalized > 0 ? formatINR(s.totalCapitalized) : '—'}
-                  </td>
-                  <td className="px-3 py-2 text-right text-subtext0">
-                    {s.key === 'baseline'
-                      ? '—'
-                      : `+${formatINR(s.totalInterest - baseline.totalInterest)}`}
-                  </td>
-                  <td className="px-3 py-2 text-right">{s.actualTenureMonths}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </DataTable>
         </div>
-      </Card>
+      </Section>
 
-      <Card
+      <Section
+        boxed
         title="Who bore the excess"
-        subtitle="Each person's share of the extra interest, split by cause (Shapley)"
+        hint="Each person's share of the extra interest, split by cause (Shapley)"
       >
-        <div className="overflow-auto rounded-lg border border-surface0">
-          <table className="w-full text-sm tnum">
-            <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-              <tr>
-                <th className="px-3 py-2">Person</th>
-                <th className="px-3 py-2 text-right">Excess interest</th>
-                <th className="px-3 py-2 text-right">Moratorium</th>
-                <th className="px-3 py-2 text-right">Rate rises</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cf.perBorrower.map((p) => (
-                <tr key={p.borrowerId} className="border-t border-surface0">
-                  <td className="px-3 py-2 font-medium">{nameOf(p.borrowerId)}</td>
-                  <td className="px-3 py-2 text-right font-semibold text-red">
-                    {formatINR(p.excessInterest)}
-                  </td>
-                  <td className="px-3 py-2 text-right text-peach">{formatINR(p.moratorium)}</td>
-                  <td className="px-3 py-2 text-right text-mauve">{formatINR(p.rateRises)}</td>
-                </tr>
-              ))}
-              <tr className="border-t-2 border-surface1 bg-mantle/50 font-semibold">
-                <td className="px-3 py-2">Total</td>
-                <td className="px-3 py-2 text-right text-red">{formatINR(cf.excessInterest)}</td>
-                <td className="px-3 py-2 text-right text-peach">{formatINR(moratorium.interest)}</td>
-                <td className="px-3 py-2 text-right text-mauve">{formatINR(rateRises.interest)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </Card>
+        <DataTable
+          caption="Each person's share of the extra interest, split by cause"
+          head={
+            <>
+              <Th>Person</Th>
+              <Th align="right">Excess interest</Th>
+              <Th align="right">Moratorium</Th>
+              <Th align="right">Rate rises</Th>
+            </>
+          }
+          foot={
+            <tr className="font-semibold">
+              <Cell>Total</Cell>
+              <Num accent="red">{formatINR(cf.excessInterest)}</Num>
+              <Num accent="interest">{formatINR(moratorium.interest)}</Num>
+              <Num accent="mauve">{formatINR(rateRises.interest)}</Num>
+            </tr>
+          }
+        >
+          {cf.perBorrower.map((p) => (
+            <tr key={p.borrowerId}>
+              <Cell className="font-medium">{nameOf(p.borrowerId)}</Cell>
+              <Num accent="red" className="font-semibold">
+                {formatINR(p.excessInterest)}
+              </Num>
+              <Num accent="interest">{formatINR(p.moratorium)}</Num>
+              <Num accent="mauve">{formatINR(p.rateRises)}</Num>
+            </tr>
+          ))}
+        </DataTable>
+      </Section>
 
-      <Card
+      <Section
+        boxed
         title="Rate-shock stress test"
-        subtitle="What total interest becomes if every rate had been higher across the loan's life"
+        hint="What total interest becomes if every rate had been higher across the loan's life"
       >
         <RateShockBars shocks={shocks} />
         <div className="mt-4 overflow-auto rounded-lg border border-surface0">
@@ -207,7 +210,7 @@ export function Insights() {
           {formatPct(shocks[shocks.length - 1].deltaBps / 100, 0)} higher throughout, the pool would
           pay {formatINR(shocks[shocks.length - 1].totalInterestDelta)} more interest.
         </p>
-      </Card>
+      </Section>
     </div>
   )
 }

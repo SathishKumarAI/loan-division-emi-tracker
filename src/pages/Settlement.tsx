@@ -10,8 +10,8 @@
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { usePoolResult, useSettlementReport } from '../lib/usePoolResult'
-import { Card, Banner, Button, Tag, EmptyState } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Banner, Button, Tag, EmptyState } from '../components/ui'
+import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { CostOfCreditBars } from '../components/poolCharts'
 import { formatINR } from '../engine'
@@ -83,53 +83,48 @@ export function Settlement() {
         </Banner>
       ))}
 
-      <Card
+      <Section
+        boxed
         title="Positions"
-        subtitle={`Of the ${formatINR(report.recordedToBank)} that has reached the bank, who put in more than their share — as of ${formatDate(asOf)}`}
+        hint={`Of the ${formatINR(report.recordedToBank)} that has reached the bank, who put in more than their share — as of ${formatDate(asOf)}`}
       >
-        <div className="overflow-auto rounded-lg border border-surface0">
-          <table className="w-full text-sm tnum">
-            <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-              <tr>
-                <th className="px-3 py-2">Person</th>
-                <th className="px-3 py-2 text-right">Share</th>
-                <th className="px-3 py-2 text-right">Fair share of what was paid</th>
-                <th className="px-3 py-2 text-right">Paid to bank</th>
-                <th className="px-3 py-2 text-right">Reimbursed out</th>
-                <th className="px-3 py-2 text-right">Reimbursed in</th>
-                <th className="px-3 py-2 text-right">Position</th>
+        <DataTable
+          caption="Each person's fair share of what has been paid, against what they actually put in"
+          head={
+            <>
+              <Th>Person</Th>
+              <Th align="right">Share</Th>
+              <Th align="right">Fair share of what was paid</Th>
+              <Th align="right">Paid to bank</Th>
+              <Th align="right">Reimbursed out</Th>
+              <Th align="right">Reimbursed in</Th>
+              <Th align="right">Position</Th>
+            </>
+          }
+        >
+          {report.positions.map((p) => {
+            const ahead = p.net > 0.5
+            const behind = p.net < -0.5
+            return (
+              <tr key={p.borrowerId}>
+                <Cell className="font-medium">{nameOf(p.borrowerId)}</Cell>
+                <Num className="!text-subtext0">{p.sharePct.toFixed(1)}%</Num>
+                <Num>{formatINR(p.fairShare)}</Num>
+                <Num>{formatINR(p.paidToBank)}</Num>
+                <Num>{formatINR(p.reimbursedOut)}</Num>
+                <Num>{formatINR(p.reimbursedIn)}</Num>
+                <Num accent={ahead ? 'green' : behind ? 'red' : 'text'}>
+                  <span className="inline-flex items-center gap-2">
+                    {formatINR(Math.abs(p.net))}
+                    {ahead && <Tag color="green">is owed</Tag>}
+                    {behind && <Tag color="red">owes</Tag>}
+                    {!ahead && !behind && <Tag color="overlay0">square</Tag>}
+                  </span>
+                </Num>
               </tr>
-            </thead>
-            <tbody>
-              {report.positions.map((p) => {
-                const ahead = p.net > 0.5
-                const behind = p.net < -0.5
-                return (
-                  <tr key={p.borrowerId} className="border-t border-surface0">
-                    <td className="px-3 py-2 font-medium">{nameOf(p.borrowerId)}</td>
-                    <td className="px-3 py-2 text-right text-subtext0">{p.sharePct.toFixed(1)}%</td>
-                    <td className="px-3 py-2 text-right">{formatINR(p.fairShare)}</td>
-                    <td className="px-3 py-2 text-right">{formatINR(p.paidToBank)}</td>
-                    <td className="px-3 py-2 text-right">{formatINR(p.reimbursedOut)}</td>
-                    <td className="px-3 py-2 text-right">{formatINR(p.reimbursedIn)}</td>
-                    <td className="px-3 py-2 text-right">
-                      <span className="inline-flex items-center gap-2">
-                        <span
-                          className={ahead ? 'text-green' : behind ? 'text-red' : 'text-subtext0'}
-                        >
-                          {formatINR(Math.abs(p.net))}
-                        </span>
-                        {ahead && <Tag color="green">is owed</Tag>}
-                        {behind && <Tag color="red">owes</Tag>}
-                        {!ahead && !behind && <Tag color="overlay0">square</Tag>}
-                      </span>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+            )
+          })}
+        </DataTable>
         <p className="mt-3 text-xs text-subtext0">
           Positions divide the {formatINR(report.recordedToBank)} actually recorded as reaching the
           bank, apportioned on each person's share of the schedule. They always sum to zero — every
@@ -137,11 +132,12 @@ export function Settlement() {
           {formatINR(report.scheduledToDate)} by {formatDate(asOf)}; the gap is money not yet
           recorded, not money owed between you.
         </p>
-      </Card>
+      </Section>
 
-      <Card
+      <Section
+        boxed
         title="Settling up"
-        subtitle="The fewest transfers that make everyone square"
+        hint="The fewest transfers that make everyone square"
       >
         {report.balanced ? (
           <EmptyState
@@ -185,11 +181,12 @@ export function Settlement() {
             ))}
           </ul>
         )}
-      </Card>
+      </Section>
 
-      <Card
+      <Section
+        boxed
         title="What the loan costs each of you"
-        subtitle="Principal, interest, and interest that was capitalized into the principal"
+        hint="Principal, interest, and interest that was capitalized into the principal"
       >
         <CostOfCreditBars pool={pool} borrowers={borrowers} />
         {pool.totalCapitalized > 0 && (
@@ -199,7 +196,7 @@ export function Settlement() {
             {formatINR(pool.totalCapitalized)} in total.
           </p>
         )}
-      </Card>
+      </Section>
     </div>
   )
 }

@@ -9,8 +9,8 @@
 import { useMemo, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { usePoolResult } from '../lib/usePoolResult'
-import { Card, Banner, Tag, Button, Select, Field, EmptyState } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Banner, Tag, Button, Select, Field, EmptyState } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { PoolBalanceChart, ContributionTimeline } from '../components/poolCharts'
 import { TableToolbar, SortHeader } from '../components/TableToolbar'
@@ -130,17 +130,18 @@ export function Division() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Pooled balance" subtitle="What the bank is owed, over the life of the loan">
+        <Section boxed title="Pooled balance" hint="What the bank is owed, over the life of the loan">
           <PoolBalanceChart pool={pool} />
-        </Card>
-        <Card title="Who owes what, over time" subtitle="Each person's outstanding, stacked">
+        </Section>
+        <Section boxed title="Who owes what, over time" hint="Each person's outstanding, stacked">
           <ContributionTimeline pool={pool} borrowers={borrowers} metric="outstanding" />
-        </Card>
+        </Section>
       </div>
 
-      <Card
+      <Section
+        boxed
         title="Re-division worksheet"
-        subtitle="One pooled interest charge, divided by each person's share of the balance"
+        hint="One pooled interest charge, divided by each person's share of the balance"
       >
         <div className="mb-3">
           <TableToolbar
@@ -295,9 +296,9 @@ export function Division() {
             </div>
           </div>
         )}
-      </Card>
+      </Section>
 
-      <Card title="Lifetime totals per person" subtitle="Their share of everything this loan costs">
+      <Section boxed title="Lifetime totals per person" hint="Their share of everything this loan costs">
         <div className="overflow-auto rounded-lg border border-surface0">
           <table className="w-full text-sm tnum">
             <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
@@ -335,16 +336,16 @@ export function Division() {
             </tbody>
           </table>
         </div>
-      </Card>
+      </Section>
 
       {pool.warnings.length > 0 && (
-        <Card title="Engine notes">
+        <Section boxed title="Engine notes">
           <ul className="space-y-1.5 text-sm text-subtext0">
             {pool.warnings.map((w, i) => (
               <li key={i}>• {w}</li>
             ))}
           </ul>
-        </Card>
+        </Section>
       )}
     </div>
   )

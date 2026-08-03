@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
-import { Card, Button, Input, Select, Field, Banner, Tag, EmptyState } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Button, Input, Select, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 import { parseBankPdf } from '../lib/pdfParse'
 import type { ParsedRateRow } from '../lib/pdfParse'
 import {
@@ -173,9 +173,10 @@ export function Import() {
           answers="Read a bank statement into the app. A full schedule report loads the whole loan; any other PDF yields just its rate timeline. Everything is shown for review first, parsing runs in your browser, and the file is never uploaded."
         />
 
-      <Card
+      <Section
+        boxed
         title="Upload"
-        subtitle={
+        hint={
           backend.ok
             ? `Claude (${backend.aiMode}) reads & validates the PDF; you confirm before it applies`
             : 'Parsing runs in your browser (local parser). Start the backend for AI extraction.'
@@ -203,12 +204,13 @@ export function Import() {
             <Banner kind="error">{error}</Banner>
           </div>
         )}
-      </Card>
+      </Section>
 
       {status === 'done' && imported && (
-        <Card
+        <Section
+          boxed
           title="Full loan detected"
-          subtitle="This looks like a bank schedule report — load the whole loan, not just the rates"
+          hint="This looks like a bank schedule report — load the whole loan, not just the rates"
           actions={<Tag color="green">schedule report</Tag>}
         >
           {(() => {
@@ -317,13 +319,13 @@ export function Import() {
               </div>
             )
           })()}
-        </Card>
+        </Section>
       )}
 
       {status === 'done' && (
         <>
           {source === 'ai' && summary && (
-            <Card title="Claude's read of the document" subtitle="Reasoned summary — review the validation notes below">
+            <Section boxed title="Claude's read of the document" hint="Reasoned summary — review the validation notes below">
               <p className="text-sm text-text">{summary}</p>
               {conventions && (
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -333,18 +335,19 @@ export function Import() {
                   <Tag color="overlay0">penalty: {conventions.penalty}</Tag>
                 </div>
               )}
-            </Card>
+            </Section>
           )}
 
           {validation.length > 0 && (
-            <Card title="Validation" subtitle="What Claude noticed — resolve warnings before relying on the schedule">
+            <Section boxed title="Validation" hint="What Claude noticed — resolve warnings before relying on the schedule">
               <div className="space-y-2">{validation.map(vBanner)}</div>
-            </Card>
+            </Section>
           )}
 
-          <Card
+          <Section
+            boxed
             title="Review parsed rate timeline"
-            subtitle={
+            hint={
               source === 'ai'
                 ? 'Extracted & validated by Claude — edit, add, or remove rows before accepting'
                 : 'Local extraction is imperfect — edit, add, or remove rows before accepting'
@@ -402,14 +405,14 @@ export function Import() {
                 </p>
               </div>
             )}
-          </Card>
+          </Section>
 
           {source === 'local' && (
-            <Card title="Raw extracted text" subtitle="Manual-entry fallback — copy values that the parser missed">
+            <Section boxed title="Raw extracted text" hint="Manual-entry fallback — copy values that the parser missed">
               <pre className="max-h-72 overflow-auto rounded-lg border border-surface0 bg-base p-3 font-mono text-xs text-subtext0 whitespace-pre-wrap">
                 {rawText || '(no text extracted)'}
               </pre>
-            </Card>
+            </Section>
           )}
         </>
       )}

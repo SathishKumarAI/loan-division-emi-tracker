@@ -10,8 +10,8 @@
 import { useMemo, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
-import { Card, Button, Input, Select, Field, Tag, Banner, EmptyState } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Button, Input, Select, Field, Tag, Banner, EmptyState } from '../components/ui'
+import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { formatINR } from '../engine'
 import type { PaymentKind } from '../engine'
@@ -115,9 +115,10 @@ export function Ledger() {
         />
       </div>
 
-      <Card
+      <Section
+        boxed
         title="All movements"
-        subtitle="Newest first"
+        hint="Newest first"
         actions={
           <Field label="Filter" className="w-44">
             <Select value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -137,50 +138,50 @@ export function Ledger() {
             hint="Record who paid the bank each month, and any reimbursements between people. The Settlement tab needs this to work out who is ahead."
           />
         ) : (
-          <div className="overflow-auto rounded-lg border border-surface0">
-            <table className="w-full text-sm tnum">
-              <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-                <tr>
-                  <th className="px-3 py-2">Date</th>
-                  <th className="px-3 py-2">From</th>
-                  <th className="px-3 py-2">To</th>
-                  <th className="px-3 py-2">Type</th>
-                  <th className="px-3 py-2 text-right">Amount</th>
-                  <th className="px-3 py-2">Effect on loan</th>
-                  <th className="px-3 py-2">Reference</th>
-                  <th className="px-3 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((e) => (
-                  <tr key={e.id} className="border-t border-surface0">
-                    <td className="px-3 py-2 whitespace-nowrap">{formatDate(e.date)}</td>
-                    <td className="px-3 py-2">{e.from}</td>
-                    <td className="px-3 py-2">
-                      {e.to === 'Bank' ? <Tag color="green">Bank</Tag> : e.to}
-                    </td>
-                    <td className="px-3 py-2">
-                      <Tag color={e.kind === 'missed' ? 'red' : e.kind === 'reimbursement' ? 'mauve' : 'blue'}>
-                        {e.kind}
-                      </Tag>
-                    </td>
-                    <td className="px-3 py-2 text-right font-medium">{formatINR(e.amount)}</td>
-                    <td className="px-3 py-2 text-xs text-subtext0">
-                      {e.reachesBank ? 'reduces the balance' : 'settles a private debt'}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs text-overlay0">{e.ref ?? '—'}</td>
-                    <td className="px-3 py-2 text-right">
-                      <Button variant="danger" onClick={e.remove}>
-                        Remove
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Every payment and reimbursement recorded, newest first"
+            head={
+              <>
+                <Th>Date</Th>
+                <Th>From</Th>
+                <Th>To</Th>
+                <Th>Type</Th>
+                <Th align="right">Amount</Th>
+                <Th>Effect on loan</Th>
+                <Th>Reference</Th>
+                <Th>{''}</Th>
+              </>
+            }
+          >
+            {visible.map((e) => (
+              <tr key={e.id}>
+                <Cell className="whitespace-nowrap">{formatDate(e.date)}</Cell>
+                <Cell>{e.from}</Cell>
+                <Cell>{e.to === 'Bank' ? <Tag color="green">Bank</Tag> : e.to}</Cell>
+                <Cell>
+                  <Tag
+                    color={
+                      e.kind === 'missed' ? 'red' : e.kind === 'reimbursement' ? 'mauve' : 'blue'
+                    }
+                  >
+                    {e.kind}
+                  </Tag>
+                </Cell>
+                <Num accent={e.reachesBank ? 'green' : 'text'}>{formatINR(e.amount)}</Num>
+                <Cell className="text-xs text-subtext0">
+                  {e.reachesBank ? 'reduces the balance' : 'settles a private debt'}
+                </Cell>
+                <Cell className="font-mono text-xs text-overlay0">{e.ref ?? '—'}</Cell>
+                <Cell className="text-right">
+                  <Button variant="danger" onClick={e.remove}>
+                    Remove
+                  </Button>
+                </Cell>
+              </tr>
+            ))}
+          </DataTable>
         )}
-      </Card>
+      </Section>
     </div>
   )
 }
@@ -219,7 +220,7 @@ function RecordPayment({
       : f.paidTo
 
   return (
-    <Card title="Record a payment" subtitle="Money one person sent — usually to the bank">
+    <Section boxed title="Record a payment" hint="Money one person sent — usually to the bank">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Who paid">
           <Select value={borrowerId} onChange={(e) => setF({ ...f, borrowerId: e.target.value })}>
@@ -292,7 +293,7 @@ function RecordPayment({
           Record payment
         </Button>
       </div>
-    </Card>
+    </Section>
   )
 }
 
@@ -322,9 +323,10 @@ function RecordSettlement({
   const same = fromBorrowerId === toBorrowerId
 
   return (
-    <Card
+    <Section
+      boxed
       title="Record a reimbursement"
-      subtitle="Money moved between people to settle up — never touches the loan"
+      hint="Money moved between people to settle up — never touches the loan"
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="From">
@@ -378,6 +380,6 @@ function RecordSettlement({
           Record reimbursement
         </Button>
       </div>
-    </Card>
+    </Section>
   )
 }

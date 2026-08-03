@@ -13,8 +13,9 @@ import { useMemo } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { usePoolResult, useSettlementReport } from '../lib/usePoolResult'
 import { poolTotalsAsOf, formatINR } from '../engine'
-import { Card, Banner } from './ui'
+import { Banner } from './ui'
 import { formatDate } from '../lib/format'
+import { Section, DataTable, Th, Num, Cell } from './layout'
 
 export function PerPersonToDate() {
   const borrowers = useLoanStore((s) => s.borrowers)
@@ -41,50 +42,45 @@ export function PerPersonToDate() {
   const nothingRecorded = total.paidToBank < 0.01
 
   return (
-    <Card
+    <Section
+      boxed
       title="Per person, to date"
-      subtitle={`What each person has paid and what it has cost them, as of ${formatDate(asOf)}`}
+      hint={`What each person has paid and what it has cost them, as of ${formatDate(asOf)}`}
     >
-      <div className="overflow-auto rounded-lg border border-surface0">
-        <table className="w-full text-sm tnum">
-          <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-            <tr>
-              <th className="px-3 py-2">Person</th>
-              <th className="px-3 py-2 text-right">Share of loan</th>
-              <th className="px-3 py-2 text-right">Paid to bank</th>
-              <th className="px-3 py-2 text-right">Interest to date</th>
-              <th className="px-3 py-2 text-right">Principal repaid</th>
-              <th className="px-3 py-2 text-right">Outstanding</th>
-            </tr>
-          </thead>
-          <tbody>
-            {toDate.map((t) => (
-              <tr key={t.borrowerId} className="border-t border-surface0">
-                <td className="px-3 py-2 font-medium">{nameOf(t.borrowerId)}</td>
-                <td className="px-3 py-2 text-right">{formatINR(t.openingPrincipal)}</td>
-                <td className="px-3 py-2 text-right text-green">
-                  {formatINR(paidToBank(t.borrowerId))}
-                </td>
-                <td className="px-3 py-2 text-right text-interest">{formatINR(t.interestToDate)}</td>
-                <td className="px-3 py-2 text-right">{formatINR(t.principalRepaid)}</td>
-                <td className="px-3 py-2 text-right">{formatINR(t.outstanding)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-surface1 font-semibold">
-              <td className="px-3 py-2">Total</td>
-              <td className="px-3 py-2 text-right">{formatINR(total.openingPrincipal)}</td>
-              <td className="px-3 py-2 text-right text-green">{formatINR(total.paidToBank)}</td>
-              <td className="px-3 py-2 text-right text-interest">
-                {formatINR(total.interestToDate)}
-              </td>
-              <td className="px-3 py-2 text-right">{formatINR(total.principalRepaid)}</td>
-              <td className="px-3 py-2 text-right">{formatINR(total.outstanding)}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      <DataTable
+        caption="Each person's share of the loan, what they have paid, and what they still owe"
+        head={
+          <>
+            <Th>Person</Th>
+            <Th align="right">Share of loan</Th>
+            <Th align="right">Paid to bank</Th>
+            <Th align="right">Interest to date</Th>
+            <Th align="right">Principal repaid</Th>
+            <Th align="right">Outstanding</Th>
+          </>
+        }
+        foot={
+          <tr className="font-semibold">
+            <Cell>Total</Cell>
+            <Num>{formatINR(total.openingPrincipal)}</Num>
+            <Num accent="green">{formatINR(total.paidToBank)}</Num>
+            <Num accent="interest">{formatINR(total.interestToDate)}</Num>
+            <Num>{formatINR(total.principalRepaid)}</Num>
+            <Num>{formatINR(total.outstanding)}</Num>
+          </tr>
+        }
+      >
+        {toDate.map((t) => (
+          <tr key={t.borrowerId}>
+            <Cell className="font-medium">{nameOf(t.borrowerId)}</Cell>
+            <Num>{formatINR(t.openingPrincipal)}</Num>
+            <Num accent="green">{formatINR(paidToBank(t.borrowerId))}</Num>
+            <Num accent="interest">{formatINR(t.interestToDate)}</Num>
+            <Num>{formatINR(t.principalRepaid)}</Num>
+            <Num>{formatINR(t.outstanding)}</Num>
+          </tr>
+        ))}
+      </DataTable>
       <div className="mt-3">
         <Banner kind="info">
           <strong>Paid to bank</strong> is what each person actually sent, from the Ledger.{' '}
@@ -94,6 +90,6 @@ export function PerPersonToDate() {
           {nothingRecorded && ' No payments are recorded yet, so the paid column is empty.'}
         </Banner>
       </div>
-    </Card>
+    </Section>
   )
 }

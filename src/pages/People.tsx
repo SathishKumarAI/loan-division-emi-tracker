@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
-import { Card, Button, Input, Field, Banner, Tag, EmptyState } from '../components/ui'
-import { PageHeader } from '../components/layout'
+import { Button, Input, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 import { formatINR } from '../engine'
 import { formatPct } from '../lib/format'
 
@@ -51,9 +51,10 @@ export function People() {
         }
       />
 
-      <Card
+      <Section
+        boxed
         title="Allocation method"
-        subtitle="How the master principal is split across people"
+        hint="How the master principal is split across people"
         actions={
           <div className="flex gap-1">
             {(['amount', 'percent', 'shares'] as const).map((m) => (
@@ -88,7 +89,7 @@ export function People() {
             Allocations reconcile exactly to {formatINR(loan.principal)}.
           </Banner>
         )}
-      </Card>
+      </Section>
 
       {borrowers.length === 0 ? (
         <EmptyState title="No people yet" hint="Add a person to start dividing the loan." />
@@ -102,7 +103,7 @@ export function People() {
                   100
                 : 0
             return (
-              <Card key={b.id} className="!p-0">
+              <Section boxed key={b.id} className="!p-0">
                 <div className="flex items-start justify-between gap-3 border-b border-surface0 p-4">
                   <div className="flex-1 space-y-2">
                     <Input
@@ -181,7 +182,7 @@ export function People() {
                     ))}
                   </div>
                 )}
-              </Card>
+              </Section>
             )
           })}
         </div>
@@ -192,9 +193,11 @@ export function People() {
 
 function Stat({ label, value, accent }: { label: string; value: string; accent?: 'interest' }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-baseline justify-between gap-3">
       <span className="text-subtext0">{label}</span>
-      <span className={accent === 'interest' ? 'font-medium text-interest' : 'font-medium text-text'}>{value}</span>
+      <span className={`t-figure-inline ${accent === 'interest' ? 'text-interest' : 'text-text'}`}>
+        {value}
+      </span>
     </div>
   )
 }
