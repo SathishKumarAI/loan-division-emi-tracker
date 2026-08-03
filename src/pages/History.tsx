@@ -1,5 +1,6 @@
 import { useAuditStore } from '../store/useAuditStore'
 import { Card, Button, Tag, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 
 export function History() {
   const entries = useAuditStore((s) => s.entries)
@@ -12,19 +13,18 @@ export function History() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-text">Audit Trail</h1>
-          <p className="text-sm text-subtext0">
-            Every edit to the loan, people, rates, and payments — newest first.
-          </p>
-        </div>
-        {entries.length > 0 && (
-          <Button variant="danger" onClick={() => confirm('Clear the audit history?') && clear()}>
-            Clear history
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="Setup & data"
+        title="History"
+        answers="Every edit to the loan, the people, the rates and the payments — newest first."
+        actions={
+          entries.length > 0 ? (
+            <Button variant="danger" onClick={() => confirm('Clear the audit history?') && clear()}>
+              Clear history
+            </Button>
+          ) : undefined
+        }
+      />
 
       <Card title={`${entries.length} change${entries.length === 1 ? '' : 's'} recorded`}>
         {entries.length === 0 ? (

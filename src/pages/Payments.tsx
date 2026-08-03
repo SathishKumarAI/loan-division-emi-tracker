@@ -3,6 +3,7 @@ import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
 import { Card, Button, Input, Select, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { simulatePrepayment, formatINR } from '../engine'
 import type { PaymentKind } from '../engine'
@@ -47,12 +48,11 @@ export function Payments() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Payments</h1>
-        <p className="text-sm text-subtext0">
-          Record payments and model part-prepayment with the reduce-EMI / reduce-tenure choice.
-        </p>
-      </div>
+        <PageHeader
+          eyebrow="The people"
+          title="Payments"
+          answers="Record what was paid, and model a part-prepayment: pay the same each month for fewer months, or less each month for the same term."
+        />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Record a payment">

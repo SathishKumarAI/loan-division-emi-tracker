@@ -3,6 +3,7 @@ import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
 import { Card, Button, Input, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { formatINR } from '../engine'
 import { formatPct } from '../lib/format'
 
@@ -39,15 +40,16 @@ export function People() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-text">People</h1>
-          <p className="text-sm text-subtext0">
-            Divide the {formatINR(loan.principal)} master principal. Changes recompute everything live.
-          </p>
-        </div>
-        <Button variant="primary" onClick={() => addBorrower()}>+ Add person</Button>
-      </div>
+      <PageHeader
+        eyebrow="The people"
+        title="People"
+        answers={`Who shares this loan and how the ${formatINR(loan.principal)} principal is split between them. Changes recompute everything live.`}
+        actions={
+          <Button variant="primary" onClick={() => addBorrower()}>
+            Add person
+          </Button>
+        }
+      />
 
       <Card
         title="Allocation method"

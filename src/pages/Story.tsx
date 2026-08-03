@@ -14,7 +14,8 @@ import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { usePoolResult, useCounterfactual, useSettlementReport } from '../lib/usePoolResult'
 import { explainLoan, poolTotalsAsOf, analyzeClosure, formatINR } from '../engine'
-import { Card, Banner, Button, EmptyState } from '../components/ui'
+import { Banner, Button, EmptyState } from '../components/ui'
+import { PageHeader, Section, Amount } from '../components/layout'
 import { PoolBalanceChart } from '../components/poolCharts'
 import { MoneyBridge, RateJourneyChart } from '../components/storyCharts'
 import { STEP_COLOR } from '../lib/storyColors'
@@ -57,32 +58,31 @@ export function Story() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-text">The loan, in plain English</h1>
-        <p className="mt-1 text-sm text-subtext0">
-          What happened to this loan, why it costs what it does, and where it stands on{' '}
-          {formatDate(asOf)}. Every figure here is the same one the other tabs compute.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Overview"
+        title="The loan, in plain English"
+        answers={`What happened to this loan, why it costs what it does, and where it stands on ${formatDate(asOf)}. Every figure is the same one the other pages compute.`}
+      />
 
       {/* ---- The headline ------------------------------------------------ */}
-      <Card>
-        <p className="text-lg leading-relaxed text-text">
+      <Section boxed>
+        <p className="text-[1.0625rem] leading-relaxed text-text">
           You borrowed <Money value={story.borrowed} tone="principal" />. By the time this loan is
           finished you will have paid back <Money value={story.totalRepaid} />, of which{' '}
           <Money value={story.totalInterest} tone="interest" /> is interest.
         </p>
-        <p className="mt-3 text-lg leading-relaxed text-text">
-          That is <strong className="tnum">₹{story.perRupee.toFixed(2)}</strong> repaid for every{' '}
-          <strong>₹1</strong> borrowed.
+        <p className="mt-3 text-[1.0625rem] leading-relaxed text-text">
+          That is <Amount>₹{story.perRupee.toFixed(2)}</Amount> repaid for every{' '}
+          <Amount>₹1</Amount> borrowed.
         </p>
-      </Card>
+      </Section>
 
       {/* ---- Why do we owe more than we borrowed? ------------------------ */}
       {story.grew && (
-        <Card
+        <Section
+          boxed
           title="Why did the debt grow before it shrank?"
-          subtitle="The balance climbed for years before the first rupee of it came off"
+          hint="The balance climbed for years before the first rupee of it came off"
         >
           <p className="mb-4 leading-relaxed text-text">
             For the first <strong>{story.graceMonths} months</strong> the agreed payment was only{' '}
@@ -97,13 +97,14 @@ export function Story() {
             more than was ever borrowed. Only after that date does paying start reducing it.
           </p>
           <PoolBalanceChart pool={pool} />
-        </Card>
+        </Section>
       )}
 
       {/* ---- Where does the money go? ----------------------------------- */}
-      <Card
+      <Section
+        boxed
         title="Where does all that money go?"
-        subtitle="Building the total up, one cause at a time"
+        hint="Building the total up, one cause at a time"
       >
         <MoneyBridge steps={story.steps} total={story.totalRepaid} />
 
@@ -118,7 +119,7 @@ export function Story() {
               />
               <div>
                 <p className="text-sm font-medium text-text">
-                  {s.label} — <span className="tnum">{formatINR(s.amount)}</span>{' '}
+                  {s.label} — <Amount>{formatINR(s.amount)}</Amount>{' '}
                   <span className="text-subtext0">({s.sharePct.toFixed(0)}% of the total)</span>
                 </p>
                 <p className="text-sm text-subtext0">{s.because}</p>
@@ -134,12 +135,13 @@ export function Story() {
             <LinkTab onClick={() => setTab('insights')}>Insights</LinkTab> tab.
           </Banner>
         </div>
-      </Card>
+      </Section>
 
       {/* ---- What did the rate do? -------------------------------------- */}
-      <Card
+      <Section
+        boxed
         title="What did the interest rate do?"
-        subtitle="It is not fixed — every change applies to the whole outstanding balance"
+        hint="It is not fixed — every change applies to the whole outstanding balance"
       >
         <p className="mb-4 leading-relaxed text-text">
           {story.rate.changes === 0 ? (
@@ -156,10 +158,10 @@ export function Story() {
           )}
         </p>
         <RateJourneyChart rate={story.rate} />
-      </Card>
+      </Section>
 
       {/* ---- Where are we now? ------------------------------------------ */}
-      <Card title="Where does it stand today?" subtitle={`As of ${formatDate(asOf)}`}>
+      <Section boxed title="Where does it stand today?" hint={`As of ${formatDate(asOf)}`}>
         <p className="mb-4 leading-relaxed text-text">
           <strong>
             {p.installmentsDone} of {p.installmentsTotal}
@@ -191,7 +193,7 @@ export function Story() {
         <ProgressBar pct={p.clearedPct} />
         <p className="mt-2 text-sm text-subtext0">
           The debt peaked at <Money value={p.highWater} /> and{' '}
-          <strong className="text-text">{p.clearedPct.toFixed(1)}%</strong> of that has been cleared.
+          <Amount>{p.clearedPct.toFixed(1)}%</Amount> of that has been cleared.
           {p.aboveOriginal && ' The balance is still above what was originally borrowed.'}
         </p>
 
@@ -212,12 +214,13 @@ export function Story() {
             </Banner>
           </div>
         )}
-      </Card>
+      </Section>
 
       {/* ---- Who pays what? --------------------------------------------- */}
-      <Card
+      <Section
+        boxed
         title="Who is paying for this?"
-        subtitle="The bank charges one balance — this is how it divides between you"
+        hint="The bank charges one balance — this is how it divides between you"
       >
         <p className="mb-4 leading-relaxed text-text">
           Interest is charged on one pot of money, then split by how much each person still owes
@@ -246,12 +249,13 @@ export function Story() {
             <LinkTab onClick={() => setTab('settlement')}>Settlement</LinkTab> tab.
           </Banner>
         </div>
-      </Card>
+      </Section>
 
       {/* ---- What if we paid it off? ------------------------------------ */}
-      <Card
+      <Section
+        boxed
         title="What if you cleared it today?"
-        subtitle="The single biggest lever you have"
+        hint="The single biggest lever you have"
       >
         <p className="leading-relaxed text-text">
           Handing the bank <Money value={closure.totalToClose} /> on {formatDate(asOf)} would close
@@ -259,16 +263,16 @@ export function Story() {
           has not been charged yet. The loan would end up costing{' '}
           <Money value={closure.allInCost} /> in total, against{' '}
           <Money value={closure.totalIfHeldToTerm} /> if it runs to term — a saving of{' '}
-          <strong className="tnum">{savedPct.toFixed(0)}%</strong> on the whole cost of the loan.
+          <Amount>{savedPct.toFixed(0)}%</Amount> on the whole cost of the loan.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => setTab('closure')}>See closure detail</Button>
           <Button onClick={() => setTab('division')}>See the month-by-month split</Button>
         </div>
-      </Card>
+      </Section>
 
       {story.warnings.length > 0 && (
-        <Card title="Things worth knowing" subtitle="Flagged by the engine while it ran">
+        <Section boxed title="Things worth knowing" hint="Flagged by the engine while it ran">
           <ul className="space-y-2">
             {story.warnings.map((w, i) => (
               <li key={i} className="text-sm text-subtext0">
@@ -276,21 +280,15 @@ export function Story() {
               </li>
             ))}
           </ul>
-        </Card>
+        </Section>
       )}
     </div>
   )
 }
 
-/** A figure inline in a sentence — tabular digits so columns of them line up. */
+/** A figure inline in a sentence — mono and tabular, per the shared treatment. */
 function Money({ value, tone }: { value: number; tone?: 'principal' | 'interest' }) {
-  const cls =
-    tone === 'interest'
-      ? 'text-interest'
-      : tone === 'principal'
-        ? 'text-principal'
-        : 'text-text'
-  return <strong className={`tnum ${cls}`}>{formatINR(value)}</strong>
+  return <Amount accent={tone ?? 'text'}>{formatINR(value)}</Amount>
 }
 
 function ProgressBar({ pct }: { pct: number }) {

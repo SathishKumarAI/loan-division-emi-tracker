@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { usePoolResult } from '../lib/usePoolResult'
 import { Card, Banner, Tag, Button, Select, Field, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { PoolBalanceChart, ContributionTimeline } from '../components/poolCharts'
 import { TableToolbar, SortHeader } from '../components/TableToolbar'
@@ -351,12 +352,10 @@ export function Division() {
 
 function Header() {
   return (
-    <div>
-      <h1 className="text-xl font-semibold text-text">Division</h1>
-      <p className="mt-1 text-sm text-subtext0">
-        The bank charges interest on one balance. This is how that charge is divided between you —
-        in proportion to what each person still owes, so whoever repays faster carries less of it.
-      </p>
-    </div>
+    <PageHeader
+      eyebrow="The money"
+      title="Division"
+      answers="The bank charges interest on one balance. This is how that charge divides between you — in proportion to what each person still owes, so whoever repays faster carries less of it."
+    />
   )
 }

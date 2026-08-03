@@ -1,7 +1,14 @@
+/**
+ * Dashboard — where the loan stands, at a glance.
+ *
+ * Reads the original independent-sub-loan engine, which is why its totals can
+ * differ from Division/Settlement on a pooled loan; the per-person table below
+ * reads the pool engine and is the one to trust for who-owes-what.
+ */
 import { useLoanResult } from '../lib/useLoanResult'
 import { useLoanStore } from '../store/useLoanStore'
-import { KpiCard } from '../components/KpiCard'
-import { Card, Banner, Field, Input } from '../components/ui'
+import { Banner, Field, Input } from '../components/ui'
+import { PageHeader, Section, Figure, FigureRow } from '../components/layout'
 import {
   BalanceChart,
   PrincipalInterestPie,
@@ -31,66 +38,124 @@ export function Dashboard() {
       : '—'
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-text">Dashboard</h1>
-          <p className="text-sm text-subtext0">
-            One master loan, divided among {result.borrowers.length} people.
-          </p>
-        </div>
-        <Field label="As of date" className="w-44">
-          <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
-        </Field>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Overview"
+        title="Dashboard"
+        answers={`One loan divided among ${result.borrowers.length} people. What has been repaid, what is left, and what it will cost by the end.`}
+        actions={
+          <Field label="As of date" className="w-44">
+            <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          </Field>
+        }
+      />
 
-      {result.warnings.length > 0 && (
+      {(result.warnings.length > 0 || !reconciliation.ok) && (
         <div className="space-y-2">
           {result.warnings.map((w, i) => (
-            <Banner key={i} kind="warning">{w}</Banner>
+            <Banner key={i} kind="warning">
+              {w}
+            </Banner>
           ))}
+          {!reconciliation.ok && (
+            <Banner kind="error">
+              The people and the master loan differ by {formatINR(reconciliation.drift)}. Check the
+              allocations on People, and any per-person tenure or date overrides.
+            </Banner>
+          )}
         </div>
       )}
-      {!reconciliation.ok && (
-        <Banner kind="error">
-          Reconciliation drift of {formatINR(reconciliation.drift)} between the sum of people and
-          the master loan — check allocations and per-person overrides.
-        </Banner>
-      )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard label="Total borrowed" value={formatINRCompact(totals.borrowed)} sub={formatINR(totals.borrowed)} accent="blue" />
-        <KpiCard label="Repaid to bank" value={formatINRCompact(totals.repaid)} sub={`${formatINRCompact(totals.principalRepaid)} principal + ${formatINRCompact(totals.interestPaid)} interest`} accent="green" />
-        <KpiCard label="Interest paid" value={formatINRCompact(totals.interestPaid)} sub="to date" accent="peach" />
-        <KpiCard label="Outstanding" value={formatINRCompact(totals.outstanding)} sub={`${formatPct(totals.blendedCurrentRatePct)} blended rate`} accent="mauve" />
-      </div>
+      {/* The four figures that answer "where are we" — everything else is detail. */}
+      <FigureRow>
+        <Figure
+          label="Total borrowed"
+          value={formatINRCompact(totals.borrowed)}
+          caption={formatINR(totals.borrowed)}
+          accent="principal"
+          size="xl"
+        />
+        <Figure
+          label="Repaid to bank"
+          value={formatINRCompact(totals.repaid)}
+          caption={`${formatINRCompact(totals.principalRepaid)} principal · ${formatINRCompact(totals.interestPaid)} interest`}
+          accent="green"
+          size="xl"
+        />
+        <Figure
+          label="Interest paid"
+          value={formatINRCompact(totals.interestPaid)}
+          caption="to date"
+          accent="interest"
+          size="xl"
+        />
+        <Figure
+          label="Outstanding"
+          value={formatINRCompact(totals.outstanding)}
+          caption={`${formatPct(totals.blendedCurrentRatePct)} blended rate`}
+          accent="mauve"
+          size="xl"
+        />
+      </FigureRow>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard label="People" value={result.borrowers.length} accent="text" />
-        <KpiCard label="Lifetime interest" value={formatINRCompact(consolidated.totalInterest)} sub={`over ${consolidated.actualTenureMonths} installments`} accent="peach" />
-        <KpiCard label="Crossover point" value={crossover} sub="principal exceeds interest" accent="teal" />
-        <KpiCard label="Allocation" value={allocation.ok ? 'Balanced' : 'Gap'} sub={allocation.ok ? 'sums to principal' : formatINR(allocation.gap)} accent={allocation.ok ? 'green' : 'red'} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title="Outstanding balance over time" subtitle="Consolidated, all people">
-          <BalanceChart schedule={consolidated} />
-        </Card>
-        <Card title="Principal vs interest" subtitle="Lifetime split">
-          <PrincipalInterestPie schedule={consolidated} />
-        </Card>
-        <Card title="Principal vs interest per EMI" subtitle="Crossover: where each EMI starts repaying more principal than interest">
-          <CrossoverChart schedule={consolidated} />
-        </Card>
-        <Card
-          title="Per-person comparison"
-          subtitle="Lifetime principal and interest by borrower, as independent sub-loans"
-        >
-          <PerPersonBars data={perPerson} />
-        </Card>
+      {/* Secondary facts: true, but not what you open the page for. */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-surface0 py-5 lg:grid-cols-4">
+        <Figure label="People" value={result.borrowers.length} size="md" />
+        <Figure
+          label="Lifetime interest"
+          value={formatINRCompact(consolidated.totalInterest)}
+          caption={`over ${consolidated.actualTenureMonths} instalments`}
+          accent="interest"
+          size="md"
+        />
+        <Figure
+          label="Crossover point"
+          value={crossover}
+          caption="each EMI starts repaying more debt than interest"
+          accent="teal"
+          size="md"
+        />
+        <Figure
+          label="Allocation"
+          value={allocation.ok ? 'Balanced' : 'Gap'}
+          caption={allocation.ok ? 'sums to the principal' : formatINR(allocation.gap)}
+          accent={allocation.ok ? 'green' : 'red'}
+          size="md"
+        />
       </div>
 
       <PerPersonToDate />
+
+      <Section
+        title="How the balance falls"
+        hint="Consolidated across everyone, over the life of the loan"
+      >
+        <div className="rounded-xl border border-surface0 bg-card p-4">
+          <BalanceChart schedule={consolidated} />
+        </div>
+      </Section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Section title="Principal vs interest" hint="Lifetime split">
+          <div className="rounded-xl border border-surface0 bg-card p-4">
+            <PrincipalInterestPie schedule={consolidated} />
+          </div>
+        </Section>
+        <Section title="Per person" hint="Lifetime principal and interest, as independent sub-loans">
+          <div className="rounded-xl border border-surface0 bg-card p-4">
+            <PerPersonBars data={perPerson} />
+          </div>
+        </Section>
+      </div>
+
+      <Section
+        title="Where each instalment goes"
+        hint="The crossover is the month a payment starts repaying more debt than interest"
+      >
+        <div className="rounded-xl border border-surface0 bg-card p-4">
+          <CrossoverChart schedule={consolidated} />
+        </div>
+      </Section>
 
       <Milestones />
     </div>

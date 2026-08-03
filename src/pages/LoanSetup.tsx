@@ -1,5 +1,6 @@
 import { useLoanStore } from '../store/useLoanStore'
 import { Card, Button, Input, Select, Field, Banner } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { formatINR } from '../engine'
 import { formatDate } from '../lib/format'
 
@@ -17,10 +18,11 @@ export function LoanSetup() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Loan Setup</h1>
-        <p className="text-sm text-subtext0">Master loan terms and the variable-rate timeline.</p>
-      </div>
+        <PageHeader
+          eyebrow="Setup & data"
+          title="Loan setup"
+          answers="The loan's own terms — how much, from when, for how long — and the rate timeline everything else is computed from."
+        />
 
       <Card title="Master loan" subtitle="Principal, dates, tenure and frequency">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

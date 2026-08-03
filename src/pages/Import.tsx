@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { Card, Button, Input, Select, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { parseBankPdf } from '../lib/pdfParse'
 import type { ParsedRateRow } from '../lib/pdfParse'
 import {
@@ -166,15 +167,11 @@ export function Import() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Import bank PDF</h1>
-        <p className="text-sm text-subtext0">
-          Upload a bank PDF. A full <strong>schedule report</strong> loads the whole loan —
-          principal, phases, rate timeline and lump payments; any other PDF yields just its rate
-          timeline. Everything is shown for review, and nothing drives a calculation until you
-          accept. Parsing runs in your browser — the file is not uploaded.
-        </p>
-      </div>
+        <PageHeader
+          eyebrow="Setup & data"
+          title="Import bank PDF"
+          answers="Read a bank statement into the app. A full schedule report loads the whole loan; any other PDF yields just its rate timeline. Everything is shown for review first, parsing runs in your browser, and the file is never uploaded."
+        />
 
       <Card
         title="Upload"

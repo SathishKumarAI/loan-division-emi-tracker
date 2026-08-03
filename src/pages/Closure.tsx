@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { usePoolResult } from '../lib/usePoolResult'
 import { Card, Banner, Input, Field, Select, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { ClosureCurveChart } from '../components/poolCharts'
 import { analyzeClosure, closureCurve, formatINR } from '../engine'
@@ -189,12 +190,10 @@ export function Closure() {
 
 function Header() {
   return (
-    <div>
-      <h1 className="text-xl font-semibold text-text">Closure</h1>
-      <p className="mt-1 text-sm text-subtext0">
-        What it costs to close the loan early, and what closing saves versus running to term —
-        for the pool and for each person.
-      </p>
-    </div>
+      <PageHeader
+        eyebrow="The money"
+        title="Closure"
+        answers="What it costs to close the loan early, and what closing saves against running to term — for the whole loan and for each person."
+      />
   )
 }

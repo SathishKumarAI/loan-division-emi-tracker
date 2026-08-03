@@ -5,6 +5,7 @@ import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
 import { backendHealthy, saveDataset, getDataset } from '../lib/api'
 import { Card, Button, Banner, Tag } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { formatINR, activeAnnualRate } from '../engine'
 import { cmpISO } from '../engine'
 import { exportStatementPDF, exportICS, exportJSON } from '../lib/export'
@@ -93,12 +94,11 @@ export function Reports() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Reports & Export</h1>
-        <p className="text-sm text-subtext0">
-          RBI-style per-person statements, calendar reminders, and full data backup.
-        </p>
-      </div>
+        <PageHeader
+          eyebrow="Setup & data"
+          title="Reports & export"
+          answers="Per-person statements to hand over, calendar reminders for the due dates, and a full backup of everything in the app."
+        />
 
       <Card title="Per-person statements" subtitle={`As of ${formatDate(asOf)} — principal & interest recovered, EMIs left, current APR`}>
         <div className="space-y-2">

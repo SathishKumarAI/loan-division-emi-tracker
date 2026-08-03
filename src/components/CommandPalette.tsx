@@ -14,6 +14,7 @@ import { useUiStore } from '../store/useUiStore'
 import type { Tab } from '../store/useUiStore'
 import { useLoanStore } from '../store/useLoanStore'
 import { exportJSON } from '../lib/export'
+import { NAV } from '../lib/nav'
 
 interface Command {
   id: string
@@ -54,28 +55,18 @@ function Palette({ onClose }: { onClose: () => void }) {
   }, [])
 
   const commands: Command[] = useMemo(() => {
-    const go = (tab: Tab, label: string): Command => ({
+    const go = (tab: Tab, label: string, hint: string): Command => ({
       id: `go-${tab}`,
       label,
-      hint: 'Navigate',
+      hint,
       run: () => setTab(tab),
     })
+    // Navigation commands come from the one nav model, so a page added to the
+    // sidebar is reachable here without a second list to keep in step.
     return [
-      go('dashboard', 'Go to Dashboard'),
-      go('story', 'Go to Explain (plain English)'),
-      go('people', 'Go to People'),
-      go('setup', 'Go to Loan Setup'),
-      go('schedule', 'Go to Schedule'),
-      go('division', 'Go to Division'),
-      go('ledger', 'Go to Ledger'),
-      go('settlement', 'Go to Settlement'),
-      go('closure', 'Go to Closure'),
-      go('insights', 'Go to Insights'),
-      go('payments', 'Go to Payments'),
-      go('scenarios', 'Go to Scenarios'),
-      go('import', 'Go to Import PDF'),
-      go('reports', 'Go to Reports'),
-      go('history', 'Go to History'),
+      ...NAV.flatMap((group) =>
+        group.items.map((item) => go(item.id, `Go to ${item.label}`, group.label)),
+      ),
       {
         id: 'theme',
         label: 'Toggle light / dark theme',

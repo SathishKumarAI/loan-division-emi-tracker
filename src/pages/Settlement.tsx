@@ -11,6 +11,7 @@ import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { usePoolResult, useSettlementReport } from '../lib/usePoolResult'
 import { Card, Banner, Button, Tag, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { CostOfCreditBars } from '../components/poolCharts'
 import { formatINR } from '../engine'
@@ -205,12 +206,10 @@ export function Settlement() {
 
 function Header({ asOf }: { asOf: string }) {
   return (
-    <div>
-      <h1 className="text-xl font-semibold text-text">Settlement</h1>
-      <p className="mt-1 text-sm text-subtext0">
-        Who is ahead and who is behind, as of {formatDate(asOf)}. The loan can be perfectly serviced
-        and someone can still be owed a great deal.
-      </p>
-    </div>
+      <PageHeader
+        eyebrow="The people"
+        title="Settlement"
+        answers={`Who is ahead and who is behind, as of ${formatDate(asOf)}. The loan can be perfectly serviced and someone can still be owed a great deal.`}
+      />
   )
 }

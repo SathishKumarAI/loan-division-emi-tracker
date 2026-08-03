@@ -11,6 +11,7 @@
 import { useLoanStore } from '../store/useLoanStore'
 import { usePoolResult, useCounterfactual, useRateShocks } from '../lib/usePoolResult'
 import { Card, Banner, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { ScenarioInterestBars, RateShockBars } from '../components/poolCharts'
 import { formatINR } from '../engine'
@@ -213,12 +214,10 @@ export function Insights() {
 
 function Header() {
   return (
-    <div>
-      <h1 className="text-xl font-semibold text-text">Insights</h1>
-      <p className="mt-1 text-sm text-subtext0">
-        Why this loan costs what it does — the extra interest over a plain fixed-rate loan, split
-        between the moratorium and the rate rises, plus a rate-shock stress test.
-      </p>
-    </div>
+      <PageHeader
+        eyebrow="The money"
+        title="Insights"
+        answers="Why this loan costs what it does — the extra interest over a plain fixed-rate loan, split between the pause in payments and the rate rises, plus a rate-shock stress test."
+      />
   )
 }

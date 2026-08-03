@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { Card, Button, Input, Select, Field, Tag, Banner, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { formatINR } from '../engine'
 import type { PaymentKind } from '../engine'
@@ -84,13 +85,11 @@ export function Ledger() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Ledger</h1>
-        <p className="mt-1 text-sm text-subtext0">
-          Every rupee that has moved — to the bank, and between the three of you. Only money that
-          reached the bank reduces the loan.
-        </p>
-      </div>
+        <PageHeader
+          eyebrow="The people"
+          title="Ledger"
+          answers="Every rupee that has moved — to the bank, and between each other. Only money that reached the bank reduces the loan."
+        />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard label="Paid to the bank" value={formatINRCompact(toBank)} accent="green" />
