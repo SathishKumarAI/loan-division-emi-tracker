@@ -10,6 +10,7 @@ import { CommandPalette } from './components/CommandPalette'
 // chart pages, pdf.js on Import) split into separate chunks and only download
 // when that page is opened.
 const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })))
+const Story = lazy(() => import('./pages/Story').then((m) => ({ default: m.Story })))
 const People = lazy(() => import('./pages/People').then((m) => ({ default: m.People })))
 const LoanSetup = lazy(() => import('./pages/LoanSetup').then((m) => ({ default: m.LoanSetup })))
 const Schedule = lazy(() => import('./pages/Schedule').then((m) => ({ default: m.Schedule })))
@@ -26,6 +27,7 @@ const History = lazy(() => import('./pages/History').then((m) => ({ default: m.H
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'story', label: 'Explain' },
   { id: 'people', label: 'People' },
   { id: 'setup', label: 'Loan Setup' },
   { id: 'schedule', label: 'Schedule' },
@@ -124,6 +126,7 @@ export default function App() {
       >
         <Suspense fallback={<PageSkeleton />}>
           {tab === 'dashboard' && <Dashboard />}
+          {tab === 'story' && <Story />}
           {tab === 'people' && <People />}
           {tab === 'setup' && <LoanSetup />}
           {tab === 'schedule' && <Schedule />}

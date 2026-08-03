@@ -1,5 +1,51 @@
 # Worklog
 
+## 2026-08-03 (later) — "Explain" tab: the loan in plain English (T-019)
+
+**Summary:** A layman's view of the loan — what happened to it, why it costs what it does, and where
+it stands — built on the imported bank-schedule data and the engines that already existed. New tab
+**Explain**, second in the nav.
+
+**What it answers, in order:** what you borrowed vs what you repay (and rupees repaid per rupee
+borrowed) · why the debt grew before it shrank, with the moratorium and the peak · where all the
+money goes, as a waterfall built cause by cause · what the rate did · where it stands today · who is
+paying for it, per person · what closing today would save.
+
+**Changes:**
+- `src/engine/explain.ts` (new, pure) — `explainLoan()` assembles the narrative facts: headline
+  totals, the capitalization story, a `MoneyStep[]` bridge, the rate journey, and progress as at the
+  reference date. Nothing simulated; every figure derives from pool/counterfactual results.
+- `src/components/storyCharts.tsx` (new) — `MoneyBridge` (waterfall: the total built up cause by
+  cause, which a pie cannot show) and `RateJourneyChart` (a `stepAfter` staircase, because a rate
+  holds flat until reset and a sloping line would imply drift). `src/lib/storyColors.ts` holds the
+  fixed hue order outside the component so fast refresh still works.
+- `src/pages/Story.tsx` (new) — registered in `App.tsx`, `useUiStore`'s `Tab`, and the palette.
+  Reuses `PoolBalanceChart`; cross-links to Insights / Settlement / Closure / Division.
+- 219 tests (+13). `tsc -b` clean, eslint 0/0, build green.
+
+**Colour was computed, not eyeballed.** Ran the dataviz validator over the candidate Catppuccin
+steps. The first pick (blue/yellow/peach/red) failed hard — peach↔yellow ΔE 1.7 under deuteranopia
+and 9.7 even with full colour vision. Settled on `blue → peach → mauve → teal`, fixed order, never
+cycled: light passes every check; dark passes CVD separation and the normal-vision floor but misses
+the lightness band, as every Mocha pastel does — a property of the locked design system. Compensated
+as the method requires: direct value label on every bar plus the same figures repeated as text.
+
+**Three bugs the tests did not catch — reading the rendered page did.** This is the argument for
+step 7 of the procedure:
+1. *"−21.3% of the borrowed amount has been repaid."* `disbursed − outstanding` goes negative
+   whenever capitalization has pushed the balance above the disbursement — most of this loan's life.
+   Progress now measures against the high-water mark, degenerating to the ordinary meaning on a loan
+   that never capitalizes.
+2. *"₹13.71 L paid, of which ₹20.38 L went on interest"* — "of which" was simply false: that interest
+   was charged, not paid. Reworded. My first fix then over-corrected into asserting interest always
+   exceeds payments, which only holds during the moratorium; a test now pins both directions.
+3. *"avoids 100% of the interest still to come"* — true of any closure, therefore useless. Now stated
+   as the saving against the held-to-term total.
+
+Mobile then caught a fourth: five sentence-length axis labels collided into a smear at 390px, so
+`MoneyStep` gained a `short` label for the axis while the full wording stays in the list below.
+Verified at 390px in both themes.
+
 ## 2026-08-03 — Dev-server bring-up on Windows + stale-dependent-state audit (T-015)
 
 **Summary:** Brought the app up on the Windows box, drove every page and the real bank-PDF import in

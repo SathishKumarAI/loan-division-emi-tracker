@@ -62,6 +62,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     })
     return [
       go('dashboard', 'Go to Dashboard'),
+      go('story', 'Go to Explain (plain English)'),
       go('people', 'Go to People'),
       go('setup', 'Go to Loan Setup'),
       go('schedule', 'Go to Schedule'),

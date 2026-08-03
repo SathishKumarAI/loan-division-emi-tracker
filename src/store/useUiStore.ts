@@ -7,6 +7,7 @@ import { create } from 'zustand'
 
 export type Tab =
   | 'dashboard'
+  | 'story'
   | 'people'
   | 'setup'
   | 'schedule'

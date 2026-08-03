@@ -9,8 +9,11 @@ Update this when you STOP working, not when you start.
   payments routed to a removed person, self-reimbursement, dangling borrower ids in forms, ledger
   filter by name), a per-person **to-date** table on the Dashboard off the pool engine, a filtered
   total on the Division worksheet, and the standing lint errors + the dead rate-only PDF path.
-  **204 tests pass**, `tsc -b` clean, eslint 0/0, build green. All uncommitted.
-- **Next action:** commit T-015/016/017, then Tranche 5 (data analyst) — period-over-period + YoY
+  Then T-019: a plain-English **Explain** tab (2nd in the nav) — `engine/explain.ts` + a waterfall
+  and a rate staircase in `components/storyCharts.tsx`, answering "why do we owe more than we
+  borrowed / where did the money go / where are we now" off the imported PDF data.
+  **219 tests pass**, `tsc -b` clean, eslint 0/0, build green.
+- **Next action:** Tranche 5 (data analyst) — period-over-period + YoY
   interest, contribution-over-time, current-view export. Add to `src/engine/` (pure) then surface on
   Division/Reports or a new view. (feature-doc T5.)
 - **Blocked on:** nothing.
