@@ -239,6 +239,11 @@ export interface LoanResult {
     outstanding: number
     blendedCurrentRatePct: number
   }
+  /**
+   * Does the split add up? Both figures are the payment-free baseline: this
+   * checks the division and its rounding, not repayment history, which moves
+   * the two models apart for real reasons.
+   */
   reconciliation: {
     /** Reference schedule treating the whole loan as one. */
     referenceTotalInterest: number
@@ -310,6 +315,29 @@ export interface PoolBorrowerTotals {
   capitalized: number
   principalRepaid: number
   paid: number
+  outstanding: number
+}
+
+/**
+ * One person's position part-way through the loan, as at a reference date.
+ *
+ * `PoolBorrowerTotals` covers the whole schedule — what this loan will have
+ * cost them by the end. This is the same figures cut at a date: what has
+ * actually been charged and repaid so far.
+ */
+export interface PoolBorrowerToDate {
+  borrowerId: string
+  /** Their share of the original disbursement. */
+  openingPrincipal: number
+  /** Interest charged to them on rows due on or before the reference date. */
+  interestToDate: number
+  /** Of that interest, the part added to their balance rather than paid off. */
+  capitalizedToDate: number
+  /** Principal they have repaid so far. */
+  principalRepaid: number
+  /** Total attributed to them by the schedule so far (interest + principal). */
+  paid: number
+  /** What they still owe as at the reference date. */
   outstanding: number
 }
 

@@ -16,8 +16,10 @@ export function parseDate(text: string): string | null {
   let m = text.match(/(\d{4})-(\d{2})-(\d{2})/)
   if (m) return `${m[1]}-${m[2]}-${m[3]}`
 
-  // 01 Apr 2024  /  1 April 2024  /  Apr 2024
-  m = text.match(/(?:(\d{1,2})\s+)?([A-Za-z]{3,9})\.?\s*,?\s*(\d{4})/)
+  // 01 Apr 2024 / 1 April 2024 / Apr 2024, and the hyphenated 07-Mar-2022 form
+  // Indian bank statements print. The separator before and after the month may
+  // be a space, a hyphen or a slash.
+  m = text.match(/(?:(\d{1,2})\s*[-/\s]\s*)?([A-Za-z]{3,9})\.?\s*[-/,]?\s*(\d{4})/)
   if (m) {
     const mon = MONTHS[m[2].slice(0, 3).toLowerCase()]
     if (mon) return `${m[3]}-${pad(mon)}-${pad(m[1] ? Number(m[1]) : 1)}`
@@ -52,16 +54,39 @@ export interface ParsedRateRow {
   raw: string
 }
 
+/**
+ * How far a rate may sit below the date it belongs to.
+ *
+ * Schedule reports date a row and then print the rate on the following lines
+ * ("01-Apr-2020 … / Review Rate [BENCH,-1.00]9.50% / Rate Changed from …"), so
+ * requiring both on one line finds nothing. Carrying the date forward a couple
+ * of lines picks those up without letting an unrelated percentage much further
+ * down the page attach itself to a stale date.
+ */
+const DATE_CARRY_LINES = 2
+
 /** Build candidate (date, rate) rows from reconstructed PDF lines. */
 export function rowsFromLines(lines: string[]): ParsedRateRow[] {
   const seen = new Set<string>()
   const rows: ParsedRateRow[] = []
+  let carriedDate: string | null = null
+  let carriedFor = 0
+
   for (const line of lines) {
     const date = parseDate(line)
+    if (date) {
+      carriedDate = date
+      carriedFor = 0
+    } else if (carriedDate) {
+      carriedFor += 1
+      if (carriedFor > DATE_CARRY_LINES) carriedDate = null
+    }
+
     const rate = parseRate(line)
-    if (date && rate !== null && !seen.has(date)) {
-      seen.add(date)
-      rows.push({ effectiveDate: date, annualRatePct: rate, raw: line })
+    const effective = date ?? carriedDate
+    if (effective && rate !== null && !seen.has(effective)) {
+      seen.add(effective)
+      rows.push({ effectiveDate: effective, annualRatePct: rate, raw: line })
     }
   }
   rows.sort((a, b) => (a.effectiveDate < b.effectiveDate ? -1 : 1))

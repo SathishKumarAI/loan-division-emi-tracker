@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { convertAllocations, rescaleAmounts } from '../engine'
 import type {
   MasterLoan,
   Borrower,
@@ -64,6 +65,8 @@ export interface LoanStore extends PersistedState {
   // loan setup
   setLoanField: <K extends keyof MasterLoan>(k: K, v: MasterLoan[K]) => void
   setAllocationMode: (m: AllocationMode) => void
+  /** Scale rupee allocations proportionally back onto the master principal. */
+  rescaleAllocations: () => void
   setInterestType: (t: InterestType) => void
   setDayCount: (d: DayCount) => void
   setResetStrategy: (s: ResetStrategy) => void
@@ -126,7 +129,21 @@ export const useLoanStore = create<LoanStore>()(
       ...initial,
 
       setLoanField: (k, v) => set((s) => ({ loan: { ...s.loan, [k]: v } })),
-      setAllocationMode: (m) => set((s) => ({ loan: { ...s.loan, allocationMode: m } })),
+      // Convert the numbers into the new unit, otherwise "50%" silently becomes
+      // "₹50" and the allocation stops covering the principal.
+      setAllocationMode: (m) =>
+        set((s) => {
+          const values = convertAllocations(s.borrowers, s.loan.principal, s.loan.allocationMode, m)
+          return {
+            loan: { ...s.loan, allocationMode: m },
+            borrowers: s.borrowers.map((b, i) => ({ ...b, allocation: values[i] })),
+          }
+        }),
+      rescaleAllocations: () =>
+        set((s) => {
+          const values = rescaleAmounts(s.borrowers, s.loan.principal)
+          return { borrowers: s.borrowers.map((b, i) => ({ ...b, allocation: values[i] })) }
+        }),
       setInterestType: (t) => set((s) => ({ loan: { ...s.loan, interestType: t } })),
       setDayCount: (d) => set((s) => ({ loan: { ...s.loan, dayCount: d } })),
       setResetStrategy: (st) => set((s) => ({ loan: { ...s.loan, resetStrategy: st } })),
@@ -183,9 +200,11 @@ export const useLoanStore = create<LoanStore>()(
       removeBorrower: (id) =>
         set((s) => ({
           borrowers: s.borrowers.filter((b) => b.id !== id),
-          payments: s.payments.filter((p) => p.borrowerId !== id),
           // Drop reimbursements on either side of the departing person, and any
-          // payment that was routed through them.
+          // payment that was routed through them. A payment whose `paidTo` is a
+          // person who no longer exists never reaches the bank and never
+          // settles — it would sit in the ledger as money in limbo.
+          payments: s.payments.filter((p) => p.borrowerId !== id && p.paidTo !== id),
           settlements: s.settlements.filter(
             (x) => x.fromBorrowerId !== id && x.toBorrowerId !== id,
           ),

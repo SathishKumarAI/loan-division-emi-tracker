@@ -252,6 +252,34 @@ export function Division() {
                 ]
               })}
             </tbody>
+            {/*
+              Totals cover the whole filtered range, not just the rows paged
+              into view — otherwise "Show 36 more" would change the total.
+              Balances are point-in-time, so they have no meaningful sum.
+            */}
+            <tfoot>
+              <tr className="border-t-2 border-surface1 font-semibold">
+                <td className="px-3 py-2" colSpan={3}>
+                  Total · {rows.length} {rows.length === 1 ? 'period' : 'periods'}
+                </td>
+                <td className="px-3 py-2 text-right text-overlay0">—</td>
+                <td className="px-3 py-2 text-right">
+                  {formatINR(rows.reduce((a, r) => a + r.interest, 0))}
+                </td>
+                {borrowers.map((b) => (
+                  <td key={b.id} className="px-3 py-2 text-right">
+                    {formatINR(
+                      rows.reduce(
+                        (a, r) => a + (r.shares.find((x) => x.borrowerId === b.id)?.interest ?? 0),
+                        0,
+                      ),
+                    )}
+                  </td>
+                ))}
+                <td className="px-3 py-2 text-right text-overlay0">—</td>
+                <td className="px-3 py-2" />
+              </tr>
+            </tfoot>
           </table>
         </div>
 

@@ -7,8 +7,16 @@ import { formatINR } from '../engine'
 import { formatPct } from '../lib/format'
 
 export function People() {
-  const { loan, borrowers, addBorrower, updateBorrower, removeBorrower, restoreBorrower, setAllocationMode } =
-    useLoanStore()
+  const {
+    loan,
+    borrowers,
+    addBorrower,
+    updateBorrower,
+    removeBorrower,
+    restoreBorrower,
+    setAllocationMode,
+    rescaleAllocations,
+  } = useLoanStore()
   const toast = useUiStore((s) => s.toast)
   const result = useLoanResult()
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -60,9 +68,18 @@ export function People() {
       >
         {!result.allocation.ok ? (
           <Banner kind={result.allocation.gap > 0 ? 'warning' : 'error'}>
-            {result.allocation.gap > 0
-              ? `Under-allocated by ${formatINR(result.allocation.gap)} — the people don't cover the full principal.`
-              : `Over-allocated by ${formatINR(Math.abs(result.allocation.gap))} — the shares exceed the principal.`}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                {result.allocation.gap > 0
+                  ? `Under-allocated by ${formatINR(result.allocation.gap)} — the people don't cover the full principal.`
+                  : `Over-allocated by ${formatINR(Math.abs(result.allocation.gap))} — the shares exceed the principal.`}
+              </span>
+              {loan.allocationMode === 'amount' && (
+                <Button variant="outline" onClick={rescaleAllocations}>
+                  Rescale to {formatINR(loan.principal)}
+                </Button>
+              )}
+            </div>
           </Banner>
         ) : (
           <Banner kind="success">

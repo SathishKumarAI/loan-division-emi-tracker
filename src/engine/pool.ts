@@ -41,6 +41,7 @@ import type {
   PoolShare,
   PoolResult,
   PoolBorrowerTotals,
+  PoolBorrowerToDate,
 } from './types'
 
 /** Hard stop so a misconfigured loan can never loop forever. */
@@ -512,6 +513,48 @@ export function computePool(input: PoolInput): PoolResult {
     },
     warnings,
   }
+}
+
+/**
+ * Cut the pooled result at a date: what each person has actually been charged
+ * and has repaid so far, rather than what the whole schedule will cost them.
+ *
+ * Rows are summed rather than read off a running total because the pool rows
+ * carry cumulative figures for the *pool*, not per person.
+ */
+export function poolTotalsAsOf(pool: PoolResult, asOf: string): PoolBorrowerToDate[] {
+  const upTo = pool.rows.filter((r) => cmpISO(r.dueDate, asOf) <= 0)
+  const ids = pool.perBorrower.map((t) => t.borrowerId)
+
+  return ids.map((id) => {
+    const opening = pool.perBorrower.find((t) => t.borrowerId === id)?.openingPrincipal ?? 0
+    let interest = D(0)
+    let capitalized = D(0)
+    let principal = D(0)
+    let paid = D(0)
+    // No rows yet: they still owe exactly what they started with.
+    let outstanding = D(opening)
+
+    for (const row of upTo) {
+      const share = row.shares.find((s) => s.borrowerId === id)
+      if (!share) continue
+      interest = interest.plus(share.interest)
+      capitalized = capitalized.plus(share.capitalized)
+      principal = principal.plus(share.principal)
+      paid = paid.plus(share.paid)
+      outstanding = D(share.closingBalance)
+    }
+
+    return {
+      borrowerId: id,
+      openingPrincipal: opening,
+      interestToDate: money(interest),
+      capitalizedToDate: money(capitalized),
+      principalRepaid: money(principal),
+      paid: money(paid),
+      outstanding: money(outstanding),
+    }
+  })
 }
 
 interface TraceCtx {

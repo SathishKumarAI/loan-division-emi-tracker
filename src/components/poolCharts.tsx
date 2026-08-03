@@ -1,4 +1,5 @@
 /** Recharts visualizations for the pooled model — growth, contribution, cost. */
+import { useMemo } from 'react'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -248,14 +249,23 @@ export function ClosureCurveChart({
  * interest — marked.
  */
 export function CrossoverChart({ pool }: { pool: PoolResult }) {
-  let cumI = 0
-  let cumP = 0
-  const data = sampled(
-    pool.rows.map((r) => {
-      cumI += r.interest
-      cumP += r.principal
-      return { name: formatMonthYear(r.dueDate), Interest: cumI, Principal: cumP }
-    }),
+  // Running totals stay inside the memo: accumulating into component-body
+  // variables during render is what `react-hooks` flags, and re-deriving the
+  // whole series on every unrelated render is wasted work anyway.
+  const data = useMemo(
+    () =>
+      sampled(
+        pool.rows.reduce<{ name: string; Interest: number; Principal: number }[]>((acc, r) => {
+          const prev = acc[acc.length - 1]
+          acc.push({
+            name: formatMonthYear(r.dueDate),
+            Interest: (prev?.Interest ?? 0) + r.interest,
+            Principal: (prev?.Principal ?? 0) + r.principal,
+          })
+          return acc
+        }, []),
+      ),
+    [pool],
   )
   // First row where a period's principal exceeds its interest.
   const crossover = pool.rows.find((r) => r.principal > r.interest)

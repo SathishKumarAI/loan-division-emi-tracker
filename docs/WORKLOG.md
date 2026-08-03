@@ -1,5 +1,94 @@
 # Worklog
 
+## 2026-08-03 — Dev-server bring-up on Windows + stale-dependent-state audit (T-015)
+
+**Summary:** Brought the app up on the Windows box, drove every page and the real bank-PDF import in
+Chrome, then chased one reported allocation gap down to a class of bug and swept the whole app for it.
+Six fixes. Branch `feat/shared-pool-division`; nothing pushed.
+
+**Environment:** `node_modules` was stale/partial from the Linux machine (no `.bin`); `npm install`
+repaired it (317 packages). `npm test` 184→197, `tsc -b` clean, `npm run build` green.
+Dev server http://localhost:5173. The chrome-devtools MCP profile was held by a stale browser —
+killed the `chrome-devtools-mcp\chrome-profile` processes (its own cache Chrome, not the user's).
+
+**Verification pass (before any change):** all 14 tabs render, no JS errors. Only console error is
+`GET localhost:8000/api/health ERR_CONNECTION_REFUSED` — backend off, local-first fallback works
+(Import badge reads "local parser"). Exports all fire: CSV 12 KB, XLSX 65 KB, 3 statement PDFs,
+3 `.ics`, JSON backup. Loaded `docs/ref_files/<schedule>.pdf` through the real file picker: detected
+as a full schedule report and reconciled **to the rupee** against the report's own summary — total
+payment, gross interest, capitalized total, peak balance (ins.36) and payoff (ins.51) all exact.
+
+**The bug and its class.** People showed an "Under-allocated by …" banner. `setAllocationMode`
+swapped the *unit* without converting the *numbers*: percent 50/30/20 was reread as ₹50/₹30/₹20, so
+the gap was exactly `principal − 100`. Not an import bug. That framing — **state changed in one
+place, dependent state left stale or reinterpreted** — turned out to describe five more.
+
+**Changes:**
+- `src/engine/allocation.ts` — `convertAllocations()` (into `amount`: materialise the rupee split,
+  residue on the last person; into `percent`/`shares`: normalise weights to 100, even split when all
+  weights are zero) and `rescaleAmounts()` (proportional rescale onto a changed principal).
+- `src/store/useLoanStore.ts` — `setAllocationMode` converts borrower values; new
+  `rescaleAllocations()`; `removeBorrower` also drops payments whose `paidTo` is the departing person
+  (its own comment already claimed this) — those never reach the bank and can never settle.
+- `src/pages/People.tsx` — "Rescale to ₹…" button on the gap banner (amount mode).
+- `src/pages/Reports.tsx` — one `snapshotData()` for Export JSON *and* Save-to-server, now including
+  `settlements`. Both previously omitted it; `PersistedState.settlements` is optional for import
+  back-compat, so TypeScript never flagged the silent data loss.
+- `src/lib/borrowers.ts` (new) — `resolveBorrowerId`, applied at render *and* on save in
+  `Ledger.tsx` (×4 fields), `Payments.tsx`, `Import.tsx`, so a `<select>`'s displayed value and the
+  saved id cannot diverge.
+- `src/pages/Ledger.tsx` — `paidTo` falls back to `bank` when it equals the payer (self-reimbursement
+  was recordable by picking a target then changing "Who paid"); entries carry `fromId`/`toId` so the
+  movement filter matches ids, not display names.
+- Tests: `engine.test.ts` +6 (mode conversion, rescale), `store/useLoanStore.test.ts` (new) — store
+  invariants incl. the removal filter and `resolveBorrowerId`. 197 total.
+
+**Verified in-browser after the fixes:** rescale produces a 50/30/20 rupee split summing exactly to
+the imported principal; percent→shares→amount→percent round-trip clean; over-typing one person's
+amount flags "Over-allocated by …" with the right figure; exported JSON now carries `settlements`;
+removing a person takes their inbound reimbursement with them; after a removal every select's value
+is present in its own options.
+
+**Then, same session — T-016 (per-person to date) and T-017 (lint + rate-only parser):**
+- `engine/pool.ts::poolTotalsAsOf(pool, asOf)` (new, pure) + `PoolBorrowerToDate` — the pooled result
+  cut at a date rather than summed over the whole schedule.
+- `components/PerPersonToDate.tsx` (new) on the Dashboard: person · share of loan · paid to bank ·
+  interest to date · principal repaid · outstanding, with a totals row. `paidToBank` comes from the
+  settlement report (money actually sent) while the rest is what the schedule charges them; the
+  banner says so, because conflating the two is the whole reason the Settlement tab exists.
+- `pages/Division.tsx` — `<tfoot>` total on the re-division worksheet, over the **filtered** range
+  rather than the paged-in rows, so "Show 36 more" cannot change the total.
+- `pdfParseCore.ts` — `parseDate` now reads the hyphenated `07-Mar-2022` form, and `rowsFromLines`
+  carries the last date forward two lines so a rate printed *under* its date is picked up. That is
+  why "Just the rates instead" found nothing on a schedule report; it works now.
+- `CommandPalette.tsx` rebuilt as outer (⌘K listener) + inner `Palette` that mounts on open, which
+  deletes both `set-state-in-effect` errors; its JSON-export command was a third site dropping
+  `settlements` — fixed. `poolCharts.tsx::CrossoverChart` re-derived as a memoized `reduce`;
+  `counterfactual.ts::stripMoratorium` simplified. `npx eslint src/` now reports 0 errors, 0 warnings.
+- 197 → **204 tests**. Cross-checks: the new table's interest-to-date total equals Division's
+  "interest charged to date", its outstanding total equals Division's "outstanding now" and the
+  Closure payoff, and the worksheet's all-periods total equals the bank report's gross interest.
+
+**T-018 — the `Reconciliation drift` banner was a false positive.** Earlier notes called it "expected
+for this loan"; that was wrong. `loan.ts` compared the sum of per-person interest against the whole
+loan amortized once, but built that reference **without payments** while the per-person schedules fold
+prepayments in. Deleting the single imported lump payment made the banner vanish — the "drift" was the
+interest that prepayment saved, dressed up as an error, on a check whose tolerance is a rupee a head.
+Folding the same prepayments into the reference did not fix it and should not have: a lump against one
+person's slice shortens their small schedule far more than the same lump shortens the master balance,
+so the models are genuinely incomparable once payments exist. Reconciliation now compares the
+**payment-free baseline** on both sides — the question it was built to answer (is the split and its
+rounding right?), independent of repayment history. Baselines are only re-derived when payments exist.
++2 tests (206). Verified: banner gone with the lump payment restored, `Allocation: Balanced`, and the
+check still fails on a real allocation gap while payments exist.
+
+**Notes / not done:**
+- Per-person `startDate` / `tenureMonthsOverride` still move the two sides apart, legitimately — the
+  banner text already says to check overrides.
+- Dashboard/Schedule/Reports still run the old independent-sub-loan engine, so their totals differ
+  from Division/Settlement/Closure for this loan. The new per-person table reads the pool engine so
+  the Dashboard has at least one per-person view that agrees. Migrating the rest is an open question.
+
 ## 2026-07-24 13:45 — Shared-pool division, early closure, 200+ feature backlog
 
 **Summary:** Reworked the app to model the real loan — one bank balance whose interest is re-divided

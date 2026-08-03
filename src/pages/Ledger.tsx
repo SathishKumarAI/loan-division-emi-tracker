@@ -15,10 +15,14 @@ import { KpiCard } from '../components/KpiCard'
 import { formatINR } from '../engine'
 import type { PaymentKind } from '../engine'
 import { formatDate, formatINRCompact, todayISO } from '../lib/format'
+import { resolveBorrowerId } from '../lib/borrowers'
 
 type Entry = {
   id: string
   date: string
+  /** Ids, so filtering never depends on two people having distinct names. */
+  fromId: string
+  toId: string
   from: string
   to: string
   amount: number
@@ -41,6 +45,8 @@ export function Ledger() {
     const fromPayments: Entry[] = payments.map((p) => ({
       id: p.id,
       date: p.date,
+      fromId: p.borrowerId,
+      toId: (p.paidTo ?? 'bank') === 'bank' ? 'bank' : (p.paidTo as string),
       from: nameOf(p.borrowerId),
       to: (p.paidTo ?? 'bank') === 'bank' ? 'Bank' : nameOf(p.paidTo as string),
       amount: p.amount,
@@ -53,6 +59,8 @@ export function Ledger() {
     const fromSettlements: Entry[] = settlements.map((s) => ({
       id: s.id,
       date: s.date,
+      fromId: s.fromBorrowerId,
+      toId: s.toBorrowerId,
       from: nameOf(s.fromBorrowerId),
       to: nameOf(s.toBorrowerId),
       amount: s.amount,
@@ -66,7 +74,8 @@ export function Ledger() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payments, settlements, borrowers])
 
-  const visible = filter === 'all' ? entries : entries.filter((e) => e.from === nameOf(filter) || e.to === nameOf(filter))
+  const visible =
+    filter === 'all' ? entries : entries.filter((e) => e.fromId === filter || e.toId === filter)
 
   const toBank = entries.filter((e) => e.reachesBank).reduce((a, e) => a + e.amount, 0)
   const betweenPeople = entries
@@ -201,11 +210,20 @@ function RecordPayment({
   })
   const extra = f.kind === 'prepayment' || f.kind === 'partial' || f.kind === 'foreclosure'
 
+  // Resolve both ids against the current people, and fall back to the bank when
+  // the reimbursement target has been removed or is now the payer themselves —
+  // a person cannot reimburse themselves.
+  const borrowerId = resolveBorrowerId(f.borrowerId, borrowers)
+  const paidTo =
+    f.paidTo !== 'bank' && (f.paidTo === borrowerId || !borrowers.some((b) => b.id === f.paidTo))
+      ? 'bank'
+      : f.paidTo
+
   return (
     <Card title="Record a payment" subtitle="Money one person sent — usually to the bank">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Who paid">
-          <Select value={f.borrowerId} onChange={(e) => setF({ ...f, borrowerId: e.target.value })}>
+          <Select value={borrowerId} onChange={(e) => setF({ ...f, borrowerId: e.target.value })}>
             {borrowers.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -214,10 +232,10 @@ function RecordPayment({
           </Select>
         </Field>
         <Field label="Paid to">
-          <Select value={f.paidTo} onChange={(e) => setF({ ...f, paidTo: e.target.value })}>
+          <Select value={paidTo} onChange={(e) => setF({ ...f, paidTo: e.target.value })}>
             <option value="bank">The bank</option>
             {borrowers
-              .filter((b) => b.id !== f.borrowerId)
+              .filter((b) => b.id !== borrowerId)
               .map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} (reimbursement)
@@ -266,10 +284,10 @@ function RecordPayment({
         </Banner>
         <Button
           variant="primary"
-          disabled={!f.borrowerId || f.amount <= 0}
+          disabled={!borrowerId || f.amount <= 0}
           onClick={() => {
-            onAdd({ ...f, ref: f.ref || undefined })
-            setF({ ...f, amount: 0, ref: '' })
+            onAdd({ ...f, borrowerId, paidTo, ref: f.ref || undefined })
+            setF({ ...f, borrowerId, paidTo, amount: 0, ref: '' })
           }}
         >
           Record payment
@@ -299,7 +317,10 @@ function RecordSettlement({
     amount: 0,
     ref: '',
   })
-  const same = f.fromBorrowerId === f.toBorrowerId
+  // Both ends must still be people who exist — see resolveBorrowerId.
+  const fromBorrowerId = resolveBorrowerId(f.fromBorrowerId, borrowers)
+  const toBorrowerId = resolveBorrowerId(f.toBorrowerId, borrowers)
+  const same = fromBorrowerId === toBorrowerId
 
   return (
     <Card
@@ -309,7 +330,7 @@ function RecordSettlement({
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="From">
           <Select
-            value={f.fromBorrowerId}
+            value={fromBorrowerId}
             onChange={(e) => setF({ ...f, fromBorrowerId: e.target.value })}
           >
             {borrowers.map((b) => (
@@ -321,7 +342,7 @@ function RecordSettlement({
         </Field>
         <Field label="To" error={same ? 'Pick two different people' : undefined}>
           <Select
-            value={f.toBorrowerId}
+            value={toBorrowerId}
             onChange={(e) => setF({ ...f, toBorrowerId: e.target.value })}
           >
             {borrowers.map((b) => (
@@ -351,8 +372,8 @@ function RecordSettlement({
           variant="primary"
           disabled={same || f.amount <= 0}
           onClick={() => {
-            onAdd({ ...f, ref: f.ref || undefined })
-            setF({ ...f, amount: 0, ref: '' })
+            onAdd({ ...f, fromBorrowerId, toBorrowerId, ref: f.ref || undefined })
+            setF({ ...f, fromBorrowerId, toBorrowerId, amount: 0, ref: '' })
           }}
         >
           Record reimbursement

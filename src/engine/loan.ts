@@ -199,6 +199,15 @@ export function computeLoan(
   const blended = outstanding.gt(0) ? rateWeighted.div(outstanding).toNumber() : 0
 
   // Reconciliation: per-person sum vs the loan treated as a single reference.
+  //
+  // Both sides are the payment-free baseline, deliberately. This invariant
+  // exists to catch the split going wrong — allocation and rounding — and that
+  // question has nothing to do with repayment history. Recorded prepayments
+  // make the two models genuinely incomparable: a lump against one person's
+  // slice shortens their small schedule far more than the same lump shortens
+  // the whole master balance, so the difference is real, not an error. Comparing
+  // the with-payments figures reported "drift" worth lakhs for an ordinary
+  // prepayment, which is what this used to do.
   const referenceSchedule =
     loan.interestType === 'flat'
       ? amortizeFlat({
@@ -216,7 +225,12 @@ export function computeLoan(
           maxTenureMonths: loan.maxTenureMonths,
           dayCount: loan.dayCount,
         })
-  const sumOfPersonsInterest = sumMoney(results.map((r) => r.schedule.totalInterest))
+  // Only re-derive when payments exist; otherwise the schedules already are the
+  // baseline and there is nothing to recompute.
+  const baseline = payments.length
+    ? results.map((r) => computeBorrowerSchedule(loan, r.borrower, r.allocatedPrincipal))
+    : results.map((r) => r.schedule)
+  const sumOfPersonsInterest = sumMoney(baseline.map((s) => s.totalInterest))
   const drift = money(D(sumOfPersonsInterest).minus(referenceSchedule.totalInterest))
 
   const warnings: string[] = []

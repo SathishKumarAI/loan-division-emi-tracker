@@ -9,6 +9,7 @@ import {
   PerPersonBars,
 } from '../components/charts'
 import { Milestones } from '../components/Milestones'
+import { PerPersonToDate } from '../components/PerPersonToDate'
 import { formatINR } from '../engine'
 import { formatINRCompact, formatPct, formatMonthYear } from '../lib/format'
 
@@ -81,10 +82,15 @@ export function Dashboard() {
         <Card title="Principal vs interest per EMI" subtitle="Crossover: where each EMI starts repaying more principal than interest">
           <CrossoverChart schedule={consolidated} />
         </Card>
-        <Card title="Per-person comparison" subtitle="Principal and interest by borrower">
+        <Card
+          title="Per-person comparison"
+          subtitle="Lifetime principal and interest by borrower, as independent sub-loans"
+        >
           <PerPersonBars data={perPerson} />
         </Card>
       </div>
+
+      <PerPersonToDate />
 
       <Milestones />
     </div>

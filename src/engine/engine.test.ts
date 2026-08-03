@@ -5,6 +5,8 @@ import {
   amortize,
   amortizeFlat,
   allocate,
+  convertAllocations,
+  rescaleAmounts,
   reconcileAllocation,
   computeLoan,
   simulatePrepayment,
@@ -187,6 +189,52 @@ describe('allocation', () => {
     expect(rep.ok).toBe(false)
     expect(rep.gap).toBeCloseTo(999900, 2)
   })
+
+  describe('mode conversion', () => {
+    // The bug this guards: switching percent → amount used to leave 50/30/20
+    // untouched, so three people covered ₹100 of the whole loan.
+    it('percent → amount materialises rupees that reconcile', () => {
+      const values = convertAllocations(bs, 2500000, 'percent', 'amount')
+      expect(values).toEqual([1250000, 750000, 500000])
+      const withAmounts = bs.map((b, i) => ({ ...b, allocation: values[i] }))
+      const rep = reconcileAllocation(allocate(withAmounts, 2500000, 'amount'), 2500000)
+      expect(rep.ok).toBe(true)
+      expect(rep.gap).toBe(0)
+    })
+    it('amount → percent recovers the same split', () => {
+      const amounts = bs.map((b, i) => ({
+        ...b,
+        allocation: convertAllocations(bs, 1000000, 'percent', 'amount')[i],
+      }))
+      expect(convertAllocations(amounts, 1000000, 'amount', 'percent')).toEqual([50, 30, 20])
+    })
+    it('shares → percent normalises to 100', () => {
+      const shares: Borrower[] = [
+        { id: 'a', name: 'A', allocation: 2 },
+        { id: 'b', name: 'B', allocation: 1 },
+        { id: 'c', name: 'C', allocation: 1 },
+      ]
+      expect(convertAllocations(shares, 1000000, 'shares', 'percent')).toEqual([50, 25, 25])
+    })
+    it('is a no-op when the mode does not change', () => {
+      expect(convertAllocations(bs, 1000000, 'percent', 'percent')).toEqual([50, 30, 20])
+    })
+    it('splits evenly when every weight is zero', () => {
+      const zeros = bs.map((b) => ({ ...b, allocation: 0 }))
+      expect(convertAllocations(zeros, 1000000, 'amount', 'percent')).toEqual([33.33, 33.33, 33.34])
+    })
+    it('rescales stale amounts onto a changed principal, keeping proportions', () => {
+      // A bank import moved the principal from ₹10L to ₹24,68,135.
+      const stale: Borrower[] = [
+        { id: 'a', name: 'A', allocation: 500000 },
+        { id: 'b', name: 'B', allocation: 300000 },
+        { id: 'c', name: 'C', allocation: 200000 },
+      ]
+      const values = rescaleAmounts(stale, 2468135)
+      expect(sumMoney(values)).toBe(2468135)
+      expect(values[0] / 2468135).toBeCloseTo(0.5, 6)
+    })
+  })
 })
 
 describe('Stage 1 acceptance: 3-person split reconciles across 2 rate resets', () => {
@@ -219,6 +267,37 @@ describe('Stage 1 acceptance: 3-person split reconciles across 2 rate resets', (
   })
   it('sum of persons matches the reference loan (rounding-tolerant)', () => {
     expect(result.reconciliation.ok).toBe(true)
+  })
+  // The reference used to be built from the loan terms alone. A prepayment cut
+  // one person's interest but not the reference's, so the check reported a
+  // "drift" of lakhs — really just the interest that prepayment saved.
+  it('still reconciles once a prepayment is recorded', () => {
+    const withPrepayment = computeLoan(loan, borrowers, '2030-01-01', [
+      {
+        id: 'p1',
+        borrowerId: 'a',
+        date: '2026-06-10',
+        amount: 200000,
+        kind: 'prepayment',
+      },
+    ])
+    expect(withPrepayment.reconciliation.ok).toBe(true)
+    // The prepayment still does its job on the schedules themselves — only the
+    // reconciliation baseline ignores it.
+    const paid = sumMoney(withPrepayment.borrowers.map((b) => b.schedule.totalInterest))
+    const unpaid = sumMoney(result.borrowers.map((b) => b.schedule.totalInterest))
+    expect(paid).toBeLessThan(unpaid)
+  })
+  it('still flags a genuine allocation gap when payments exist', () => {
+    const short: Borrower[] = [
+      { id: 'a', name: 'Asha', allocation: 40 },
+      { id: 'b', name: 'Bala', allocation: 30 },
+    ]
+    const gapped = computeLoan({ ...loan, allocationMode: 'amount' }, short, '2030-01-01', [
+      { id: 'p1', borrowerId: 'a', date: '2026-06-10', amount: 200000, kind: 'prepayment' },
+    ])
+    expect(gapped.allocation.ok).toBe(false)
+    expect(gapped.reconciliation.ok).toBe(false)
   })
   it('every person closes to zero', () => {
     for (const b of result.borrowers) {

@@ -10,7 +10,7 @@
  * interest a month, dividing as ₹6,000 / ₹3,600 / ₹2,400.
  */
 import { describe, it, expect } from 'vitest'
-import { computePool, distribute, activePhase, periodCuts } from './pool'
+import { computePool, distribute, activePhase, periodCuts, poolTotalsAsOf } from './pool'
 import { days30U360 } from './dates'
 import { D } from './money'
 import type { MasterLoan, Borrower, Payment } from './types'
@@ -383,5 +383,32 @@ describe('computePool — degenerate input', () => {
     const r = computePool({ loan: baseLoan(), borrowers: [] })
     expect(r.rows).toEqual([])
     expect(r.reconciliation.ok).toBe(false)
+  })
+})
+
+describe('poolTotalsAsOf', () => {
+  const pool = computePool({ loan: baseLoan(), borrowers: BORROWERS })
+
+  it('reports the opening split when nothing is due yet', () => {
+    const before = poolTotalsAsOf(pool, '2022-03-01')
+    expect(before.map((t) => t.interestToDate)).toEqual([0, 0, 0])
+    // They still owe exactly what they started with.
+    expect(before.map((t) => t.outstanding)).toEqual([600_000, 360_000, 240_000])
+  })
+
+  it('sums each person only up to the reference date', () => {
+    const oneMonth = poolTotalsAsOf(pool, pool.rows[0].dueDate)
+    // ₹12,00,000 at 12% p.a. charges ₹12,000 in month one, split 50/30/20.
+    expect(oneMonth.map((t) => t.interestToDate)).toEqual([6_000, 3_600, 2_400])
+    expect(oneMonth.reduce((a, t) => a + t.interestToDate, 0)).toBe(pool.rows[0].interest)
+  })
+
+  it('converges on the lifetime totals once every row is in range', () => {
+    const all = poolTotalsAsOf(pool, '2099-01-01')
+    all.forEach((t, i) => {
+      expect(t.interestToDate).toBeCloseTo(pool.perBorrower[i].interestBorne, 2)
+      expect(t.principalRepaid).toBeCloseTo(pool.perBorrower[i].principalRepaid, 2)
+    })
+    expect(all.reduce((a, t) => a + t.interestToDate, 0)).toBeCloseTo(pool.totalInterest, 2)
   })
 })

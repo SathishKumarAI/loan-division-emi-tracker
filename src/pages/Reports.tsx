@@ -23,7 +23,16 @@ export function Reports() {
     backendHealthy().then((h) => setBackendOk(h.ok))
   }, [])
 
-  const snapshotData = (): PersistedState => ({ loan, borrowers, payments, asOf, theme: store.theme })
+  // Every backup path goes through here. Leaving `settlements` out silently
+  // drops every reimbursement between people on export and on re-import.
+  const snapshotData = (): PersistedState => ({
+    loan,
+    borrowers,
+    payments,
+    settlements: store.settlements,
+    asOf,
+    theme: store.theme,
+  })
 
   const saveToServer = async () => {
     setSyncing(true)
@@ -138,7 +147,7 @@ export function Reports() {
           <Button
             variant="primary"
             onClick={() => {
-              exportJSON({ loan, borrowers, payments, asOf, theme: store.theme }, 'loan-division-backup')
+              exportJSON(snapshotData(), 'loan-division-backup')
               toast('Backup exported')
             }}
           >

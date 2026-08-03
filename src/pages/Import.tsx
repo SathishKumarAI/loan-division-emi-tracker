@@ -14,6 +14,7 @@ import { analyzePdf, backendHealthy } from '../lib/api'
 import type { AiConventions, AiValidation } from '../lib/api'
 import { formatINR } from '../engine'
 import { formatDate } from '../lib/format'
+import { resolveBorrowerId } from '../lib/borrowers'
 
 export function Import() {
   const replaceRateTimeline = useLoanStore((s) => s.replaceRateTimeline)
@@ -98,7 +99,8 @@ export function Import() {
 
   const acceptLoan = () => {
     if (!imported) return
-    const who = fronterId || borrowers[0]?.id
+    // The person picked at parse time may have been removed since — see resolveBorrowerId.
+    const who = resolveBorrowerId(fronterId, borrowers)
     if (!who) {
       toast('Add at least one person on the People tab before loading the loan.', 'error')
       return
@@ -286,7 +288,7 @@ export function Import() {
                     hint="The person whose account the bank debited — you can reassign later on the Ledger."
                     className="max-w-xs"
                   >
-                    <Select value={fronterId} onChange={(e) => setFronterId(e.target.value)}>
+                    <Select value={resolveBorrowerId(fronterId, borrowers)} onChange={(e) => setFronterId(e.target.value)}>
                       {borrowers.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.name}

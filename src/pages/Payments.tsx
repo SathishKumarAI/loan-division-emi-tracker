@@ -7,6 +7,7 @@ import { KpiCard } from '../components/KpiCard'
 import { simulatePrepayment, formatINR } from '../engine'
 import type { PaymentKind } from '../engine'
 import { formatDate } from '../lib/format'
+import { resolveBorrowerId } from '../lib/borrowers'
 
 export function Payments() {
   const { loan, borrowers, payments, addPayment, removePayment } = useLoanStore()
@@ -22,9 +23,11 @@ export function Payments() {
   })
 
   const borrowerName = (id: string) => borrowers.find((b) => b.id === id)?.name ?? '—'
+  // The form can outlive the person it names — see resolveBorrowerId.
+  const borrowerId = resolveBorrowerId(form.borrowerId, borrowers)
 
   // Prepayment what-if for the chosen borrower.
-  const target = result.borrowers.find((b) => b.borrower.id === form.borrowerId)
+  const target = result.borrowers.find((b) => b.borrower.id === borrowerId)
   let sim = null as ReturnType<typeof simulatePrepayment> | null
   if (target && form.amount > 0 && (form.kind === 'prepayment' || form.kind === 'partial') && loan.interestType === 'reducing') {
     const startDate = target.borrower.startDate ?? loan.startDate
@@ -55,7 +58,7 @@ export function Payments() {
         <Card title="Record a payment">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Person" className="col-span-2">
-              <Select value={form.borrowerId} onChange={(e) => setForm({ ...form, borrowerId: e.target.value })}>
+              <Select value={borrowerId} onChange={(e) => setForm({ ...form, borrowerId: e.target.value })}>
                 {borrowers.map((b) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
@@ -86,10 +89,10 @@ export function Payments() {
           <div className="mt-4">
             <Button
               variant="primary"
-              disabled={!form.borrowerId || form.amount <= 0}
+              disabled={!borrowerId || form.amount <= 0}
               onClick={() => {
                 addPayment({
-                  borrowerId: form.borrowerId,
+                  borrowerId,
                   date: form.date,
                   amount: form.amount,
                   kind: form.kind,

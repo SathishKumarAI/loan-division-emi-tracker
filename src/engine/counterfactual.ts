@@ -85,8 +85,7 @@ function openingRate(loan: MasterLoan): number {
 
 /** Strip moratorium: no phases means a single EMI regime from disbursement. */
 function stripMoratorium(loan: MasterLoan): MasterLoan {
-  const { phases: _phases, ...rest } = loan
-  return { ...rest }
+  return { ...loan, phases: undefined }
 }
 
 /** Flatten the rate timeline to one entry at the opening rate. */

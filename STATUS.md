@@ -2,14 +2,26 @@
 
 Update this when you STOP working, not when you start.
 
-- **Last touched:** 2026-07-24
+- **Last touched:** 2026-08-03
 - **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
-- **Where I stopped:** Tranche 4 (counterfactual/cost-driver engine + Insights tab) built, tested
-  (184 pass), and browser-verified against the real loan. About to start Tranche 5.
-- **Next action:** Tranche 5 (data analyst) — period-over-period + YoY interest, contribution-over-
-  time, current-view export. Add to `src/engine/` (pure) then surface on Division/Reports or a new
-  view. (feature-doc T5.)
+- **Where I stopped:** T-015/016/017 done — bring-up on the Windows box, a stale-dependent-state
+  audit across every page (allocation unit conversion + rescale, settlements dropped from backups,
+  payments routed to a removed person, self-reimbursement, dangling borrower ids in forms, ledger
+  filter by name), a per-person **to-date** table on the Dashboard off the pool engine, a filtered
+  total on the Division worksheet, and the standing lint errors + the dead rate-only PDF path.
+  **204 tests pass**, `tsc -b` clean, eslint 0/0, build green. All uncommitted.
+- **Next action:** commit T-015/016/017, then Tranche 5 (data analyst) — period-over-period + YoY
+  interest, contribution-over-time, current-view export. Add to `src/engine/` (pure) then surface on
+  Division/Reports or a new view. (feature-doc T5.)
 - **Blocked on:** nothing.
+
+## Windows box notes (2026-08-03)
+
+- `node_modules` carried over from Linux was partial (no `.bin`) — `npm install` repairs it.
+- Plain `npm test` works here (no memory pressure); the heap-capped invocation below is Linux-only.
+- chrome-devtools MCP: if the profile is locked, kill the Chrome processes whose command line
+  contains `chrome-devtools-mcp\chrome-profile` (PowerShell: `Get-CimInstance Win32_Process`) —
+  that is the MCP's own cache Chrome, not the user's browser.
 
 ## What's built (all on this branch, committed)
 
