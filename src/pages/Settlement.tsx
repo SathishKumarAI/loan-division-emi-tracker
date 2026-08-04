@@ -7,24 +7,37 @@
  * what they actually put in, and reduces the result to the fewest transfers
  * that square everyone up.
  */
+import { useMemo } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { usePoolResult, useSettlementReport } from '../lib/usePoolResult'
 import { Banner, Button, Tag, EmptyState } from '../components/ui'
 import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
-import { CostOfCreditBars } from '../components/poolCharts'
-import { formatINR } from '../engine'
+import { CostOfCreditBars, FloatOverTimeChart } from '../components/poolCharts'
+import { formatINR, contributionOverTime, floatPeaks } from '../engine'
 import { formatDate, formatINRCompact, todayISO } from '../lib/format'
 
 export function Settlement() {
   const borrowers = useLoanStore((s) => s.borrowers)
+  const payments = useLoanStore((s) => s.payments)
+  const settlements = useLoanStore((s) => s.settlements)
   const asOf = useLoanStore((s) => s.asOf)
   const addSettlement = useLoanStore((s) => s.addSettlement)
   const setTab = useUiStore((s) => s.setTab)
   const toast = useUiStore((s) => s.toast)
   const pool = usePoolResult()
   const report = useSettlementReport(pool)
+
+  const series = useMemo(
+    () => contributionOverTime({ pool, borrowers, payments, settlements, asOf }),
+    [pool, borrowers, payments, settlements, asOf],
+  )
+  /** Only the people who actually ran a float are worth naming in the caption. */
+  const carriers = useMemo(
+    () => floatPeaks(series, borrowers).filter((p) => p.peakNet > 1),
+    [series, borrowers],
+  )
 
   const nameOf = (id: string) => borrowers.find((b) => b.id === id)?.name ?? id
 
@@ -180,6 +193,34 @@ export function Settlement() {
               </li>
             ))}
           </ul>
+        )}
+      </Section>
+
+      <Section
+        boxed
+        title="Who has been carrying it"
+        hint={`Each person's position at every installment up to ${formatDate(asOf)} — above the line is money they are owed`}
+      >
+        {series.length === 0 ? (
+          <p className="text-sm text-subtext0">
+            No installments have fallen due yet, so there is nothing to carry.
+          </p>
+        ) : (
+          <>
+            <FloatOverTimeChart series={series} borrowers={borrowers} />
+            {carriers.length > 0 && (
+              <p className="mt-3 text-xs text-subtext0">
+                {carriers.map((p, i) => (
+                  <span key={p.borrowerId}>
+                    {i > 0 && ' · '}
+                    <strong className="text-text">{nameOf(p.borrowerId)}</strong> was ahead for{' '}
+                    {p.monthsAhead} of {series.length} installments, peaking at{' '}
+                    {formatINR(p.peakNet)} on {formatDate(p.peakDate)}
+                  </span>
+                ))}
+              </p>
+            )}
+          </>
         )}
       </Section>
 

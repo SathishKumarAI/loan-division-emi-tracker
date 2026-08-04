@@ -15,7 +15,7 @@ import {
   Legend,
   ReferenceLine,
 } from 'recharts'
-import type { PoolResult, Borrower } from '../engine'
+import type { PoolResult, Borrower, ContributionPoint } from '../engine'
 import { formatINR } from '../engine'
 import { formatINRCompact, formatMonthYear } from '../lib/format'
 
@@ -149,6 +149,58 @@ export function ContributionTimeline({
           />
         ))}
       </AreaChart>
+    </ResponsiveContainer>
+  )
+}
+
+/**
+ * Who has been carrying the loan, over time.
+ *
+ * Above the zero line a person has put in more than their share of what reached
+ * the bank; below it, less. A line that sits high for years is somebody
+ * financing the others, which no single-date view can show.
+ */
+export function FloatOverTimeChart({
+  series,
+  borrowers,
+}: {
+  series: ContributionPoint[]
+  borrowers: Borrower[]
+}) {
+  const data = useMemo(
+    () =>
+      sampled(
+        series.map((point) => {
+          const row: Record<string, string | number> = { name: formatMonthYear(point.date) }
+          for (const slice of point.perBorrower) row[slice.borrowerId] = slice.net
+          return row
+        }),
+      ),
+    [series],
+  )
+
+  return (
+    <ResponsiveContainer width="100%" height={280}>
+      <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={GRID} vertical={false} />
+        <XAxis dataKey="name" stroke={AXIS} fontSize={11} minTickGap={28} />
+        <YAxis stroke={AXIS} fontSize={11} tickFormatter={formatINRCompact} width={70} />
+        <Tooltip {...tip} formatter={(v) => formatINR(Number(v))} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
+        {/* Square is the zero line, not the bottom of the chart. */}
+        <ReferenceLine y={0} stroke={AXIS} strokeDasharray="3 3" />
+        {borrowers.map((b, i) => (
+          <Line
+            key={b.id}
+            type="monotone"
+            dataKey={b.id}
+            name={b.name}
+            stroke={SERIES[i % SERIES.length]}
+            strokeWidth={1.8}
+            dot={false}
+          />
+        ))}
+      </LineChart>
     </ResponsiveContainer>
   )
 }
