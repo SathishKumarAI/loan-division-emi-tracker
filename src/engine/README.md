@@ -1,5 +1,9 @@
 # Calculation Engine
 
+> **The math, written out:** [`docs/math/`](../../docs/math/README.md) — one doc per group of
+> modules, with the formula, why that formula, a worked example, and the invariants. This file is
+> the quick map; that is the reference.
+
 Pure, decimal-safe, framework-free financial core. **The UI never does money math** — it imports only from `src/engine`. Every function is a pure function of its inputs, which is what makes the on-screen numbers auditable and the engine unit-testable.
 
 ## Files
@@ -14,7 +18,16 @@ Pure, decimal-safe, framework-free financial core. **The UI never does money mat
 | `flat.ts` | Flat-interest schedule (the "both" option) |
 | `allocation.ts` | Split master principal by amount / percent / shares + reconcile |
 | `prepayment.ts` | Lump-prepayment simulation → interest saved, months saved |
-| `loan.ts` | Top-level: per-person + consolidated schedules, rollups, reconciliation |
+| `loan.ts` | Top-level (sub-loan model): per-person + consolidated schedules, rollups, reconciliation |
+| `pool.ts` | **Pooled model** — one bank balance, interest re-divided each period. What the UI runs |
+| `poolAsLoan.ts` | Projects a `PoolResult` into the `LoanResult` shape the pages read |
+| `settlement.ts` | Who owes whom between people; minimal transfers |
+| `contribution.ts` | The settlement position at every installment date; float peaks |
+| `closure.ts` | Cost of closing early, and the closure curve |
+| `counterfactual.ts` | Four what-if runs + Shapley cost attribution; rate shocks |
+| `fiscalYear.ts` | Indian FY aggregation; interest **paid** vs **charged** for Section 80E |
+| `explain.ts` | Plain-language bridge from borrowed to repaid; progress vs high-water mark |
+| `lending/` | True cost of a quote: cashflow, IRR, flat-vs-reducing comparison |
 
 ## Key formulas
 
@@ -60,7 +73,8 @@ The sum of every person's outstanding balance must equal the master loan's outst
 
 ## Tests
 
-`src/engine/engine.test.ts` (Vitest) covers the EMI formula against the known 1L @ 12% / 12m figure, variable-rate tenure-extension and EMI-recompute, the negative-amortization guard, zero-interest and tenure-of-1 edges, allocation exactness, the 3-person / 2-reset reconciliation acceptance check, and prepayment savings.
+267 Vitest tests across 15 files; `docs/math/07-invariants.md` maps suite → coverage.
+`src/engine/engine.test.ts` covers the EMI formula against the known 1L @ 12% / 12m figure, variable-rate tenure-extension and EMI-recompute, the negative-amortization guard, zero-interest and tenure-of-1 edges, allocation exactness, the 3-person / 2-reset reconciliation acceptance check, and prepayment savings.
 
 ```bash
 npm test
