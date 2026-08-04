@@ -3,14 +3,19 @@
 Update this when you STOP working, not when you start.
 
 - **Last touched:** 2026-08-04
-- **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
+- **Branch:** `feat/shared-pool-division` — **pushed** to origin (2026-08-04, on request), PR open,
+  NOT merged to `main`. 25 commits ahead.
 - **Where I stopped:** T-015…T-020 done, then **T-021 Compare tab (stages 0–2, `595c103`)**,
-  **T-022 pool-engine migration (`8d328c5`)**, **T-023 financial year + 80E (`832205f`)** and
-  **T-024 contribution over time (`639a129`)**.
-  **252 tests pass**, `tsc -b` clean, eslint 0/0, build green. 12 commits on this branch, nothing
-  pushed.
-- **Next action:** T-021 stages 3–6, or T-006 multi-format export / data-quality panel.
+  **T-022 pool-engine migration (`8d328c5`)**, **T-023 financial year + 80E (`832205f`)**,
+  **T-024 contribution over time (`639a129`)**, **T-025 the math written out (`3a0eb4b`)** and
+  **T-026 "The math" tab (`dd10d87`)**.
+  **271 tests pass**, `tsc -b` clean, eslint 0/0, build green.
+- **Next action:** review/merge the PR, then T-021 stages 3–6 or T-006 multi-format export /
+  data-quality panel.
 - **Blocked on:** nothing.
+- **Unverified:** the "The math" tab has never been looked at in a browser — the Chrome extension
+  was not connected and the devtools profile was locked, so it rests on the build + jsdom render
+  tests. Check the wide tables and dark mode before trusting the styling.
 - **Standing instruction (2026-08-04):** don't ask which option to take — take the recommendation,
   say so in one line, keep building. Gates in a staged spec are notes, not stops.
 
@@ -77,13 +82,31 @@ Note for whoever extends this: `poolCharts.ContributionTimeline` plots what the 
 attributes**; `FloatOverTimeChart` plots what people **actually paid**. Different questions, both
 wanted.
 
-### 5. Not requested, recorded only
+### 5. T-025 / T-026 the math, written out and readable in-app — DONE (2026-08-04)
+
+`docs/math/` — seven docs plus an index: foundations · EMI and the schedule · dividing the loan ·
+who owes whom · closure and scenarios · cost and reporting · invariants. Each carries the formula,
+why that formula, a worked example, and the invariant. **Every worked number is asserted in
+`src/engine/docs.test.ts`**, so the docs fail the suite if the engine moves under them.
+
+`src/pages/Docs.tsx` + `src/lib/mathDocs.ts` render them in-app (**Setup & data → The math**) with
+`marked`, markdown imported `?raw` at build time. Cross-links switch the pane instead of leaving the
+app; `Docs.test.tsx` asserts every doc links only to docs the page can open — which caught a real
+dead link to `CLAUDE.md`.
+
+Two engine properties the writing surfaced, worth knowing before comparing the models: the pooled
+model is **scale-invariant** (a prepayment lowers only the prepayer's interest — Bala's total is
+identical to the paisa), and the pool **re-solves the installment each period** rather than fixing
+the EMI, so a prepayment shows up as a lower installment, not an earlier finish.
+
+### 6. Not requested, recorded only
 - **Tranche 5 is complete** (T-023 + T-024). Still unbuilt from later tranches: T-006 multi-format
   export / backup-restore / data-quality panel, and export from tabs other than Reports.
 - **T-008…T-011** backlog, unchanged (cloud sync, penal charges, agreement PDF, PWA).
 
-### 6. Environment
-- Dev server on :5173 is **stopped** — `npm run dev` to bring it back.
+### 7. Environment
+- A dev server was left **running on :5175** (2026-08-04) — 5173 and 5174 were already taken, so
+  Vite walked up. `npm run dev` prints the port it actually got; don't assume 5173.
 - If a change doesn't appear in the browser: check what Vite **serves**
   (`curl localhost:5173/src/…`), not just the file on disk. Two dev servers running at once served a
   stale module through a hard reload; kill all node processes and clear `node_modules/.vite`.
