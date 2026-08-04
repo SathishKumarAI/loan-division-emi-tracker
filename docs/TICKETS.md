@@ -151,3 +151,24 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
   exists; proposed `history.replaceState` + `location.hash` scoped to the Compare tab.
   Also: Stage 6's container-query check would flag the whole Tailwind-breakpoint app.
   Proposed attachment: `compare` tab in the "The money" nav group, after `Closure`.
+- 2026-08-04 GATE 0 CLEARED — all four decisions taken as proposed: (1) engine at
+  `src/engine/lending/`, keeping CLAUDE.md's one money-math root; (2) Stage 1 additive — the
+  reducing path calls the existing `amortize()`, the flat path `amortizeFlat()`, and a test asserts
+  the schedule is row-for-row identical to calling `amortize()` directly, which is the regression
+  anchor GATE 1 asked for; (3) a single "Use my loan" prefill using the rate active at `asOf`, no
+  picker; (4) `history.replaceState` + `location.hash`, scoped to this page, with `useUiStore`
+  opening on Compare when the hash says so and the page clearing the hash on unmount.
+- 2026-08-04 STAGES 1-2 DONE — `src/engine/lending/`: `cashflow.ts` (monthly-period IRR by
+  bisection, nominal p.a. and annual effective readings) and `cost.ts` (quote constructors for
+  ₹-per-₹100-per-month / % per month / % p.a., upfront fees, `costOf`, `compareQuotes`). 12 new
+  tests, 231 total. UI: `pages/Compare.tsx` in the "The money" group after Closure; `data/rates.ts`
+  ships every comparison rate as `null` rendering "not confirmed" — no rate is written from memory.
+  Verified in the browser: ₹2 per ₹100 per month on ₹1,00,000 over 12 months reports 41.7% real
+  against its 24% headline; "Use my loan" prefills the tracked loan and reports its quoted rate back
+  unchanged, which is the one-engine check.
+- 2026-08-04 NOTE — the IRR solver works in monthly periods, not ACT/365 days. XIRR returned 9.10%
+  for a loan actually quoted 9%, purely from 30-vs-31-day months; a comparison page cannot report
+  the tracker's own rate back wrong. Monthly rests are also how Indian lenders state a rate.
+- 2026-08-04 REMAINING on T-021 — stages 3-6 not built: no chart (the table carries the comparison),
+  no per-borrower slice comparison, and `data/rates.ts` has no verified rates in it yet. Stage 6's
+  container-query check still out of scope.

@@ -2,54 +2,43 @@
 
 Update this when you STOP working, not when you start.
 
-- **Last touched:** 2026-08-03
+- **Last touched:** 2026-08-04
 - **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
-- **Where I stopped:** T-015/016/017/018/019 done, then T-020 (whole-app redesign, 4 commits).
-  Currently **parked at GATE 0 of T-021 (Compare tab)** — audit finished, four decisions outstanding.
-  **219 tests pass**, `tsc -b` clean, eslint 0/0, build green. 5 commits this session, nothing pushed.
-- **Next action:** answer the four GATE 0 questions in T-021 below, then build Stage 1.
-- **Blocked on:** GATE 0 decisions (user). Everything else is unblocked.
+- **Where I stopped:** T-015…T-020 done, then **T-021 Compare tab stages 0–2 built and committed**
+  (`595c103`). **231 tests pass**, `tsc -b` clean, eslint 0/0, build green. 6 commits on this branch,
+  nothing pushed.
+- **Next action:** either finish T-021 (see below) or move to the pool-engine migration / Tranche 5.
+- **Blocked on:** nothing.
+- **Standing instruction (2026-08-04):** don't ask which option to take — take the recommendation,
+  say so in one line, keep building. Gates in a staged spec are notes, not stops.
 
-## Pending — pick up here (2026-08-03)
+## Pending — pick up here (2026-08-04)
 
-### 1. T-021 Compare tab — BLOCKED at GATE 0 (four decisions needed)
+### 1. T-021 Compare tab — stages 0–2 DONE, 3–6 not built
 
-Spec: a Compare tab costing an informally-quoted loan (e.g. ₹2 per ₹100 per month) against regulated
-alternatives. Staged 0–6 with a gate after each stage. **Stage 0 (audit) is done — no code written.**
+What shipped: a **Compare** tab (The money group, after Closure) that converts any quote — "₹2 per
+₹100 per month", "% per month", "% p.a." — into the reducing-balance rate that costs the same money.
+₹2 per ₹100 per month on ₹1,00,000 over 12 months reads 24% and costs **41.7%**.
 
-Standing rules from the brief (do not drift from these):
-- One engine. If the tracker and Compare disagree by a rupee, the refactor failed.
-- Audit before adding — grep first, never re-implement what exists.
-- Never present a nominal annual rate as the real cost.
-- Every rate figure in `data/` carries a verification date and renders it.
-- Factual framing. No "trap", no "predator", no scare copy.
-- Any figure that can't be sourced is `null` and renders "not confirmed". Never invent a number.
+- `src/engine/lending/cashflow.ts` — IRR by bisection over **monthly periods** (not ACT/365: XIRR
+  reported 9.10% for a loan quoted 9%, and a comparison page cannot restate the tracker's own rate
+  wrong), plus nominal-p.a. and annual-effective readings.
+- `src/engine/lending/cost.ts` — quote constructors, upfront fees, `costOf`, `compareQuotes`. It
+  computes no interest itself: reducing calls `amortize()`, flat calls `amortizeFlat()`. A test
+  asserts row-for-row identity with a direct `amortize()` call — that is the one-engine guarantee.
+- `src/pages/Compare.tsx` — form, real-cost figure row, plain-English reading, alternatives table,
+  worksheet. "Use my loan" prefills principal/tenure/rate-active-at-`asOf`.
+- `src/data/rates.ts` — every comparison rate is `null` and renders "not confirmed". **Do not fill
+  one in from memory**; set `annualRatePct` + `verifiedOn` + `source` together or leave it null.
+- URL state: inputs live in `location.hash` (`#compare?…`) via `replaceState`; `useUiStore` opens on
+  Compare when the hash says so; the page clears the hash on unmount. No router was added.
 
-Stage 0 findings: all money math already lives in `src/engine/` (219 tests); no `irr`/`npv`/`pmt`
-anywhere; no `Loan` type — the model is a singleton `MasterLoan` whose rate is a
-`rateTimeline: { effectiveDate, annualRatePct }[]` (a timeline, not a scalar), with
-`interestType: 'reducing' | 'flat'` + `phases[]` carrying structure; no router, no shadcn, no
-`src/components/ui/` directory — tabs are a `Tab` string union in `useUiStore` plus a conditional
-render in `App.tsx`, zero URL state; charts are Recharts; `formatINR` already exists (display only —
-there is no currency **input** with Indian digit grouping).
+Not built: chart (the table carries it), per-borrower slice comparison, any verified rate data,
+Stage 6's container-query check (would flag the whole Tailwind app — still out of scope).
 
-**The four open questions:**
-1. **Engine location.** Spec says `src/domain/lending/`; CLAUDE.md says money math lives only in
-   `src/engine/`. Proposal: `src/engine/lending/`.
-2. **Stage 1 framing.** There is nothing scattered to extract. `reducing-balance` would *call* the
-   existing `amortize()`/`emi()` as its compatibility anchor, making Stage 1 additive (cashflow + IRR
-   + a product registry). Confirm — if so, GATE 1's regression snapshots are identical by
-   construction, and I'll still produce them.
-3. **"From a tracked loan".** One loan per dataset, so the loan picker has nothing to list.
-   Proposal: a single "Use my loan" prefill, rate taken as the one active at `asOf`. Alternative:
-   compare per-borrower slices.
-4. **URL state.** Stage 2 wants shareable state but forbids a second routing style, and no router
-   exists. Proposal: `history.replaceState` + `location.hash`, scoped to the Compare tab only.
-
-Also flagged: Stage 6's container-query check would flag the whole app (Tailwind breakpoints
-throughout) — out of scope unless you want it.
-Proposed attachment: new `compare` tab, labelled **Compare**, in the **"The money"** nav group,
-after `Closure`.
+Standing rules from the brief (still apply if you continue this): one engine; audit before adding;
+never present a nominal annual rate as the real cost; every `data/` rate carries a verification date;
+factual framing, no scare copy; unsourceable figures are `null`, never invented.
 
 ### 2. Not requested, recorded only
 - **Pool-engine migration.** Dashboard / Schedule / Reports still run the OLD independent-sub-loan
@@ -76,6 +65,8 @@ after `Closure`.
 ## What's built (all on this branch, committed)
 
 Commits on top of `main`:
+0. `Compare tab` — `engine/lending/` (cashflow + IRR + quote costing) and the Compare page. See
+   the T-021 section above.
 1. `shared-pool division` — engine + Division/Ledger/Settlement tabs + full-loan PDF import.
 2. `early-closure economics` — Closure tab + table filtering/sorting.
 3. `feature analysis 200+` — `docs/FEATURE-ANALYSIS.md` (204 features, 5 lenses).
