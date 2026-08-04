@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
-import { Card, Banner } from '../components/ui'
+import { Banner } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { computeScenario } from '../lib/scenarios'
 import { formatINR } from '../engine'
@@ -31,14 +32,13 @@ export function Scenarios() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-text">What-if Scenarios</h1>
-        <p className="text-sm text-subtext0">
-          Stress-test the rate environment, then compare the two RBI reset choices side by side.
-        </p>
-      </div>
+        <PageHeader
+          eyebrow="The money"
+          title="Scenarios"
+          answers="Stress-test the rate environment, then compare the two reset choices — extend the tenure or raise the EMI — side by side."
+        />
 
-      <Card title="Rate-shock simulator" subtitle="Shifts every rate in the timeline up or down">
+      <Section boxed title="Rate-shock simulator" hint="Shifts every rate in the timeline up or down">
         <div className="flex flex-wrap items-center gap-4">
           <input
             type="range"
@@ -61,7 +61,7 @@ export function Scenarios() {
           Compared against today's schedule ({baseline.tenureMonths} installments, lifetime interest{' '}
           {formatINR(baseline.totalInterest)}).
         </p>
-      </Card>
+      </Section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ScenarioCard s={extendTenure} baseline={baseline} highlight={cheaper === 'tenure'} />
@@ -92,9 +92,10 @@ function ScenarioCard({
   const dTenure = s.tenureMonths - baseline.tenureMonths
   const dEmi = s.firstEmi - baseline.firstEmi
   return (
-    <Card
+    <Section
+      boxed
       title={s.label}
-      subtitle={highlight ? 'Lower total interest at this shock' : undefined}
+      hint={highlight ? 'Lower total interest at this shock' : undefined}
       className={highlight ? 'ring-2 ring-primary' : ''}
     >
       <div className="grid grid-cols-2 gap-3">
@@ -118,6 +119,6 @@ function ScenarioCard({
           accent="teal"
         />
       </div>
-    </Card>
+    </Section>
   )
 }

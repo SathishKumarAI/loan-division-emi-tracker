@@ -3,12 +3,18 @@
  * users. Backs up the visible tab nav (never replaces it). Full keyboard
  * operation: arrows to move, Enter to run, Esc to close; focus is trapped while
  * open and returned to the page on close.
+ *
+ * Split in two on purpose: the outer component owns the global shortcut and
+ * lives for the whole session, while `Palette` mounts fresh each time the
+ * palette opens. Its query and selection therefore start empty by construction
+ * rather than by an effect that resets them after the fact.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUiStore } from '../store/useUiStore'
 import type { Tab } from '../store/useUiStore'
 import { useLoanStore } from '../store/useLoanStore'
 import { exportJSON } from '../lib/export'
+import { NAV } from '../lib/nav'
 
 interface Command {
   id: string
@@ -20,29 +26,47 @@ interface Command {
 export function CommandPalette() {
   const open = useUiStore((s) => s.paletteOpen)
   const setOpen = useUiStore((s) => s.setPaletteOpen)
+
+  // Global ⌘K / Ctrl-K to open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [setOpen])
+
+  if (!open) return null
+  return <Palette onClose={() => setOpen(false)} />
+}
+
+function Palette({ onClose }: { onClose: () => void }) {
   const setTab = useUiStore((s) => s.setTab)
   const toast = useUiStore((s) => s.toast)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
   const commands: Command[] = useMemo(() => {
-    const go = (tab: Tab, label: string): Command => ({
+    const go = (tab: Tab, label: string, hint: string): Command => ({
       id: `go-${tab}`,
       label,
-      hint: 'Navigate',
+      hint,
       run: () => setTab(tab),
     })
+    // Navigation commands come from the one nav model, so a page added to the
+    // sidebar is reachable here without a second list to keep in step.
     return [
-      go('dashboard', 'Go to Dashboard'),
-      go('people', 'Go to People'),
-      go('setup', 'Go to Loan Setup'),
-      go('schedule', 'Go to Schedule'),
-      go('payments', 'Go to Payments'),
-      go('scenarios', 'Go to Scenarios'),
-      go('import', 'Go to Import PDF'),
-      go('reports', 'Go to Reports'),
-      go('history', 'Go to History'),
+      ...NAV.flatMap((group) =>
+        group.items.map((item) => go(item.id, `Go to ${item.label}`, group.label)),
+      ),
       {
         id: 'theme',
         label: 'Toggle light / dark theme',
@@ -55,8 +79,17 @@ export function CommandPalette() {
         hint: 'Action',
         run: () => {
           const s = useLoanStore.getState()
+          // Settlements included deliberately — leaving them out drops every
+          // reimbursement between people from the backup.
           exportJSON(
-            { loan: s.loan, borrowers: s.borrowers, payments: s.payments, asOf: s.asOf, theme: s.theme },
+            {
+              loan: s.loan,
+              borrowers: s.borrowers,
+              payments: s.payments,
+              settlements: s.settlements,
+              asOf: s.asOf,
+              theme: s.theme,
+            },
             'loan-division-backup',
           )
           toast('Backup exported')
@@ -82,39 +115,15 @@ export function CommandPalette() {
     return commands.filter((c) => c.label.toLowerCase().includes(q))
   }, [commands, query])
 
-  // Global ⌘K / Ctrl-K to open.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setOpen(true)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [setOpen])
-
-  useEffect(() => {
-    if (open) {
-      setQuery('')
-      setActive(0)
-      setTimeout(() => inputRef.current?.focus(), 0)
-    }
-  }, [open])
-
-  useEffect(() => setActive(0), [query])
-
-  if (!open) return null
-
   const run = (c: Command) => {
     c.run()
-    setOpen(false)
+    onClose()
   }
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-crust/50 p-4 pt-[12vh] backdrop-blur-sm"
-      onClick={() => setOpen(false)}
+      onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
@@ -126,12 +135,17 @@ export function CommandPalette() {
         <input
           ref={inputRef}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          // Selection resets with the query here, in the event that changes it,
+          // rather than in an effect watching the result.
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setActive(0)
+          }}
           placeholder="Type a command or page…"
           className="w-full border-b border-surface0 bg-transparent px-4 py-3 text-sm text-text outline-none"
           aria-label="Command search"
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setOpen(false)
+            if (e.key === 'Escape') onClose()
             else if (e.key === 'ArrowDown') {
               e.preventDefault()
               setActive((a) => Math.min(a + 1, filtered.length - 1))

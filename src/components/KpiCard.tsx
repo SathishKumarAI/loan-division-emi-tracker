@@ -1,35 +1,33 @@
+/**
+ * A single headline figure.
+ *
+ * Kept as a thin wrapper over `Figure` so the seven pages that already use it
+ * pick up the figure treatment — mono, tabular, label above, caption below —
+ * without each one being rewritten. New pages should reach for `Figure` and
+ * `FigureRow` directly.
+ */
 import type { ReactNode } from 'react'
+import { Figure } from './layout'
 
 export function KpiCard({
   label,
   value,
   sub,
   accent = 'text',
-  icon,
 }: {
   label: string
   value: ReactNode
   sub?: ReactNode
   accent?: 'text' | 'blue' | 'green' | 'red' | 'peach' | 'mauve' | 'teal'
+  /** Ignored. Kept so existing callers keep compiling. */
   icon?: ReactNode
 }) {
-  const accentMap: Record<string, string> = {
-    text: 'text-text',
-    blue: 'text-blue',
-    green: 'text-green',
-    red: 'text-red',
-    peach: 'text-peach',
-    mauve: 'text-mauve',
-    teal: 'text-teal',
-  }
+  // `peach` is the interest token under another name — map it so interest reads
+  // as the same colour on every page.
+  const mapped = accent === 'peach' ? 'interest' : accent
   return (
-    <div className="rounded-xl border border-surface0 bg-card p-4 shadow-sm">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium uppercase tracking-wide text-subtext0">{label}</p>
-        {icon && <span className="text-overlay0">{icon}</span>}
-      </div>
-      <p className={`mt-2 text-2xl font-semibold tnum ${accentMap[accent]}`}>{value}</p>
-      {sub && <p className="mt-1 text-xs text-subtext0 tnum">{sub}</p>}
+    <div className="rounded-xl border border-surface0 bg-card px-4 py-4">
+      <Figure label={label} value={value} caption={sub} accent={mapped} size="lg" />
     </div>
   )
 }

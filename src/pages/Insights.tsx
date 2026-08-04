@@ -1,0 +1,224 @@
+/**
+ * Insights — why this loan cost what it did.
+ *
+ * A moratorium loan on a rising rate costs more than a plain fixed-rate loan
+ * for two separable reasons: the moratorium capitalizes interest, and the rate
+ * climbed. This page re-runs the pool under both what-ifs, splits the extra
+ * interest between the two causes (a Shapley decomposition that adds back
+ * exactly), and stress-tests the total against higher rates. Every figure comes
+ * from the same `computePool` the Division worksheet uses.
+ */
+import { useLoanStore } from '../store/useLoanStore'
+import { usePoolResult, useCounterfactual, useRateShocks } from '../lib/usePoolResult'
+import { Banner, EmptyState } from '../components/ui'
+import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
+import { KpiCard } from '../components/KpiCard'
+import { ScenarioInterestBars, RateShockBars } from '../components/poolCharts'
+import { formatINR } from '../engine'
+import { formatINRCompact, formatPct } from '../lib/format'
+
+export function Insights() {
+  const borrowers = useLoanStore((s) => s.borrowers)
+  const pool = usePoolResult()
+  const cf = useCounterfactual()
+  const shocks = useRateShocks([100, 200, 300])
+
+  const nameOf = (id: string) => borrowers.find((b) => b.id === id)?.name ?? id
+
+  if (pool.rows.length === 0) {
+    return (
+      <div className="space-y-4">
+        <Header />
+        <EmptyState
+          title="No loan to analyse yet"
+          hint="Set a principal and add people on the Loan Setup and People tabs."
+        />
+      </div>
+    )
+  }
+
+  const { actual, baseline } = cf.scenarios
+  const moratorium = cf.drivers.find((d) => d.key === 'moratorium')!
+  const rateRises = cf.drivers.find((d) => d.key === 'rateRises')!
+  const scenarioList = [cf.scenarios.actual, cf.scenarios.noMoratorium, cf.scenarios.fixedRate, cf.scenarios.baseline]
+
+  if (cf.excessInterest <= 0) {
+    return (
+      <div className="space-y-4">
+        <Header />
+        <Banner kind="success">
+          This loan carries no excess over a plain fixed-rate, no-moratorium loan — there is no
+          moratorium capitalization and no rate rise to attribute.
+        </Banner>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <Header />
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <KpiCard
+          label="Excess interest"
+          value={formatINRCompact(cf.excessInterest)}
+          sub={`over a ${formatINRCompact(baseline.totalInterest)} plain loan`}
+          accent="red"
+        />
+        <KpiCard
+          label="From the moratorium"
+          value={formatINRCompact(moratorium.interest)}
+          sub={`${moratorium.sharePct.toFixed(0)}% of the excess`}
+          accent="peach"
+        />
+        <KpiCard
+          label="From rate rises"
+          value={formatINRCompact(rateRises.interest)}
+          sub={`${rateRises.sharePct.toFixed(0)}% of the excess`}
+          accent="mauve"
+        />
+        <KpiCard
+          label="Balance peak"
+          value={formatINRCompact(actual.peakBalance)}
+          sub={`vs ${formatINRCompact(pool.disbursed)} disbursed`}
+          accent="blue"
+        />
+      </div>
+
+      <Banner kind="info">
+        This loan charges <strong>{formatINR(actual.totalInterest)}</strong> of interest against{' '}
+        {formatINR(baseline.totalInterest)} for a plain fixed-rate loan of the same principal —{' '}
+        <strong>{formatINR(cf.excessInterest)}</strong> more. Of that,{' '}
+        <strong>{formatINR(moratorium.interest)}</strong> is the moratorium capitalizing interest and{' '}
+        <strong>{formatINR(rateRises.interest)}</strong> is the rate climbing above where it started.
+      </Banner>
+
+      <Section
+        boxed
+        title="Interest under each scenario"
+        hint="The real loan against three what-ifs; the gap is what the split explains"
+      >
+        <ScenarioInterestBars scenarios={scenarioList} />
+        <div className="mt-4">
+          <DataTable
+            caption="Total interest under the real loan and each what-if"
+            head={
+              <>
+                <Th>Scenario</Th>
+                <Th align="right">Total interest</Th>
+                <Th align="right">Capitalized</Th>
+                <Th align="right">vs baseline</Th>
+                <Th align="right">Instalments</Th>
+              </>
+            }
+          >
+            {scenarioList.map((s) => (
+              <tr key={s.key}>
+                <Cell className="font-medium">{s.label}</Cell>
+                <Num>{formatINR(s.totalInterest)}</Num>
+                <Num accent="red">
+                  {s.totalCapitalized > 0 ? formatINR(s.totalCapitalized) : '—'}
+                </Num>
+                <Num className="!text-subtext0">
+                  {s.key === 'baseline'
+                    ? '—'
+                    : `+${formatINR(s.totalInterest - baseline.totalInterest)}`}
+                </Num>
+                <Num>{s.actualTenureMonths}</Num>
+              </tr>
+            ))}
+          </DataTable>
+        </div>
+      </Section>
+
+      <Section
+        boxed
+        title="Who bore the excess"
+        hint="Each person's share of the extra interest, split by cause (Shapley)"
+      >
+        <DataTable
+          caption="Each person's share of the extra interest, split by cause"
+          head={
+            <>
+              <Th>Person</Th>
+              <Th align="right">Excess interest</Th>
+              <Th align="right">Moratorium</Th>
+              <Th align="right">Rate rises</Th>
+            </>
+          }
+          foot={
+            <tr className="font-semibold">
+              <Cell>Total</Cell>
+              <Num accent="red">{formatINR(cf.excessInterest)}</Num>
+              <Num accent="interest">{formatINR(moratorium.interest)}</Num>
+              <Num accent="mauve">{formatINR(rateRises.interest)}</Num>
+            </tr>
+          }
+        >
+          {cf.perBorrower.map((p) => (
+            <tr key={p.borrowerId}>
+              <Cell className="font-medium">{nameOf(p.borrowerId)}</Cell>
+              <Num accent="red" className="font-semibold">
+                {formatINR(p.excessInterest)}
+              </Num>
+              <Num accent="interest">{formatINR(p.moratorium)}</Num>
+              <Num accent="mauve">{formatINR(p.rateRises)}</Num>
+            </tr>
+          ))}
+        </DataTable>
+      </Section>
+
+      <Section
+        boxed
+        title="Rate-shock stress test"
+        hint="What total interest becomes if every rate had been higher across the loan's life"
+      >
+        <RateShockBars shocks={shocks} />
+        <div className="mt-4">
+          <DataTable
+            caption="Total interest and balance peak under each uniform rate shift"
+            head={
+              <>
+                <Th>Shock</Th>
+                <Th align="right">Total interest</Th>
+                <Th align="right">Extra vs now</Th>
+                <Th align="right">Balance peak</Th>
+              </>
+            }
+          >
+            <tr>
+              <Cell className="font-medium">As it is</Cell>
+              <Num>{formatINR(actual.totalInterest)}</Num>
+              <Num className="!text-subtext0">—</Num>
+              <Num>{formatINR(actual.peakBalance)}</Num>
+            </tr>
+            {shocks.map((s) => (
+              <tr key={s.deltaBps}>
+                <Cell className="font-medium">{s.label}</Cell>
+                <Num>{formatINR(s.totalInterest)}</Num>
+                <Num accent="interest">+{formatINR(s.totalInterestDelta)}</Num>
+                <Num>{formatINR(s.peakBalance)}</Num>
+              </tr>
+            ))}
+          </DataTable>
+        </div>
+        <p className="mt-3 text-xs text-subtext0">
+          A whole-life uniform shift: it asks how exposed the total cost is to the rate level, the
+          risk a variable-rate borrower actually carries. At{' '}
+          {formatPct(shocks[shocks.length - 1].deltaBps / 100, 0)} higher throughout, the pool would
+          pay {formatINR(shocks[shocks.length - 1].totalInterestDelta)} more interest.
+        </p>
+      </Section>
+    </div>
+  )
+}
+
+function Header() {
+  return (
+      <PageHeader
+        eyebrow="The money"
+        title="Insights"
+        answers="Why this loan costs what it does — the extra interest over a plain fixed-rate loan, split between the pause in payments and the rate rises, plus a rate-shock stress test."
+      />
+  )
+}

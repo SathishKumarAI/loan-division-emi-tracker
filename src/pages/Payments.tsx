@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
-import { Card, Button, Input, Select, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { Button, Input, Select, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
 import { KpiCard } from '../components/KpiCard'
 import { simulatePrepayment, formatINR } from '../engine'
 import type { PaymentKind } from '../engine'
 import { formatDate } from '../lib/format'
+import { resolveBorrowerId } from '../lib/borrowers'
 
 export function Payments() {
   const { loan, borrowers, payments, addPayment, removePayment } = useLoanStore()
@@ -22,9 +24,11 @@ export function Payments() {
   })
 
   const borrowerName = (id: string) => borrowers.find((b) => b.id === id)?.name ?? '—'
+  // The form can outlive the person it names — see resolveBorrowerId.
+  const borrowerId = resolveBorrowerId(form.borrowerId, borrowers)
 
   // Prepayment what-if for the chosen borrower.
-  const target = result.borrowers.find((b) => b.borrower.id === form.borrowerId)
+  const target = result.borrowers.find((b) => b.borrower.id === borrowerId)
   let sim = null as ReturnType<typeof simulatePrepayment> | null
   if (target && form.amount > 0 && (form.kind === 'prepayment' || form.kind === 'partial') && loan.interestType === 'reducing') {
     const startDate = target.borrower.startDate ?? loan.startDate
@@ -44,18 +48,17 @@ export function Payments() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Payments</h1>
-        <p className="text-sm text-subtext0">
-          Record payments and model part-prepayment with the reduce-EMI / reduce-tenure choice.
-        </p>
-      </div>
+        <PageHeader
+          eyebrow="The people"
+          title="Payments"
+          answers="Record what was paid, and model a part-prepayment: pay the same each month for fewer months, or less each month for the same term."
+        />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Record a payment">
+        <Section boxed title="Record a payment">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Person" className="col-span-2">
-              <Select value={form.borrowerId} onChange={(e) => setForm({ ...form, borrowerId: e.target.value })}>
+              <Select value={borrowerId} onChange={(e) => setForm({ ...form, borrowerId: e.target.value })}>
                 {borrowers.map((b) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
@@ -86,10 +89,10 @@ export function Payments() {
           <div className="mt-4">
             <Button
               variant="primary"
-              disabled={!form.borrowerId || form.amount <= 0}
+              disabled={!borrowerId || form.amount <= 0}
               onClick={() => {
                 addPayment({
-                  borrowerId: form.borrowerId,
+                  borrowerId,
                   date: form.date,
                   amount: form.amount,
                   kind: form.kind,
@@ -101,9 +104,9 @@ export function Payments() {
               Record payment
             </Button>
           </div>
-        </Card>
+        </Section>
 
-        <Card title="Prepayment what-if" subtitle="Interest saved vs the baseline schedule">
+        <Section boxed title="Prepayment what-if" hint="Interest saved vs the baseline schedule">
           {sim ? (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
@@ -124,45 +127,47 @@ export function Payments() {
               hint="Choose a person, set an amount, and pick 'partial' or 'prepayment' (reducing-balance loans only)."
             />
           )}
-        </Card>
+        </Section>
       </div>
 
-      <Card title="Recorded payments">
+      <Section boxed title="Recorded payments">
         {payments.length === 0 ? (
           <EmptyState title="No payments recorded yet" />
         ) : (
-          <div className="overflow-auto rounded-lg border border-surface0">
-            <table className="w-full text-sm tnum">
-              <thead className="bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
-                <tr>
-                  <th className="px-3 py-2">Date</th>
-                  <th className="px-3 py-2">Person</th>
-                  <th className="px-3 py-2">Type</th>
-                  <th className="px-3 py-2 text-right">Amount</th>
-                  <th className="px-3 py-2 text-right">Apply</th>
-                  <th className="px-3 py-2" />
+          <DataTable
+            caption="Payments recorded against this loan, newest first"
+            head={
+              <>
+                <Th>Date</Th>
+                <Th>Person</Th>
+                <Th>Type</Th>
+                <Th align="right">Amount</Th>
+                <Th align="right">Apply</Th>
+                <Th>{''}</Th>
+              </>
+            }
+          >
+            {[...payments]
+              .sort((a, b) => (a.date < b.date ? 1 : -1))
+              .map((p) => (
+                <tr key={p.id}>
+                  <Cell className="whitespace-nowrap">{formatDate(p.date)}</Cell>
+                  <Cell>{borrowerName(p.borrowerId)}</Cell>
+                  <Cell>
+                    <Tag color={p.kind === 'missed' ? 'red' : 'blue'}>{p.kind}</Tag>
+                  </Cell>
+                  <Num>{formatINR(p.amount)}</Num>
+                  <Num className="!text-subtext0">{p.applyAs ?? '—'}</Num>
+                  <Cell className="text-right">
+                    <Button variant="danger" onClick={() => removePayment(p.id)}>
+                      Remove
+                    </Button>
+                  </Cell>
                 </tr>
-              </thead>
-              <tbody>
-                {[...payments]
-                  .sort((a, b) => (a.date < b.date ? 1 : -1))
-                  .map((p) => (
-                    <tr key={p.id} className="border-t border-surface0">
-                      <td className="px-3 py-2">{formatDate(p.date)}</td>
-                      <td className="px-3 py-2">{borrowerName(p.borrowerId)}</td>
-                      <td className="px-3 py-2"><Tag color={p.kind === 'missed' ? 'red' : 'blue'}>{p.kind}</Tag></td>
-                      <td className="px-3 py-2 text-right">{formatINR(p.amount)}</td>
-                      <td className="px-3 py-2 text-right text-subtext0">{p.applyAs ?? '—'}</td>
-                      <td className="px-3 py-2 text-right">
-                        <Button variant="danger" onClick={() => removePayment(p.id)}>Remove</Button>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+          </DataTable>
         )}
-      </Card>
+      </Section>
     </div>
   )
 }

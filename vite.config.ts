@@ -16,6 +16,9 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // `*.localcheck.ts` deliberately falls outside this glob: those suites run
+    // against the real (private, gitignored) loan documents. Opt in with
+    // `npm run test:local`.
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
   },
 })

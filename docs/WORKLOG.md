@@ -1,5 +1,246 @@
 # Worklog
 
+## 2026-08-04 (later still) — "The math" tab: the docs, inside the app (T-026)
+
+**Summary:** `docs/math/` was readable on disk only — which meant the screen where a surprising
+figure appears was the one place the explanation was missing. New tab **The math** under Setup &
+data renders the eight docs with `marked`.
+
+**Changes:**
+- `src/pages/Docs.tsx` (new) — doc rail + rendered pane. Cross-links between docs switch the pane
+  rather than leaving the app; `#section` links scroll (marked no longer emits heading ids, so the
+  page assigns them from the rendered headings).
+- `src/lib/mathDocs.ts` (new) — the docs as data, imported `?raw` at build time. Separate module
+  because a page that also exports data breaks fast refresh.
+- `src/index.css` — `.doc-prose`: app type scale, readable measure, tables that scroll inside
+  themselves so the page never scrolls sideways.
+- Wiring: `useUiStore` `Tab`, `App.tsx` lazy route, `lib/nav.ts`. The ⌘K palette needed nothing — it
+  builds from `NAV`.
+- `src/pages/Docs.test.tsx` (new, 4 cases, 271 total). Dep: `marked` 18.x. Docs chunk 97.8 kB
+  (34.3 kB gzip), lazy.
+
+**What the link test caught:** `docs/math/README.md` linked to `CLAUDE.md`, which the page cannot
+open — in the app that link would have navigated out of the SPA. Rewritten as prose. The test now
+asserts every doc links only to docs the page can open.
+
+**Not verified in a browser** — the Chrome extension was not connected and the devtools profile was
+locked by a running instance, so this rests on the build and jsdom render tests. Worth a look at
+`http://localhost:5173` before trusting the styling.
+
+## 2026-08-04 (later) — the math, written out (T-025)
+
+**Summary:** `docs/math/` — seven docs covering every calculation the engine performs: the formula,
+why that formula and not another, a worked example with real output, and the invariant it must
+satisfy. Reference material, in the house style (lead with the point, tables over prose, show the
+why), so a surprising figure on screen can be traced to the arithmetic that produced it.
+
+**Structure:** README (conventions, notation, reading order) · 01 foundations · 02 EMI and the
+schedule · 03 dividing the loan · 04 who owes whom · 05 closure and scenarios · 06 cost and
+reporting · 07 invariants and validation.
+
+**Changes:**
+- `docs/math/*.md` (new, 8 files) — every engine module documented with file:line pointers into the
+  source, so the doc and the code stay findable from each other.
+- `src/engine/docs.test.ts` (new) — asserts every worked number quoted in the docs. 15 cases, 267
+  total. The docs are now a tested artefact rather than prose that decays.
+- `src/engine/README.md` — file table extended to the ten modules added since it was written
+  (pool, poolAsLoan, settlement, contribution, closure, counterfactual, fiscalYear, explain,
+  lending/), and pointed at `docs/math/`.
+- `CLAUDE.md` — docs pointer added; the stale "43 tests" corrected to 267.
+
+**Things the writing surfaced:**
+- The pooled model is **scale-invariant**: interest and the scheduled payment are divided on the
+  same weights, so one person's balance change cannot leak onto another's. Verified — Asha prepaying
+  ₹50,000 cuts her interest by ₹1,893.67 and leaves Bala's identical to the paisa. That is the
+  fairness property the model was chosen for, and it was never written down.
+- The pooled engine **re-solves the installment each period** rather than fixing the EMI like
+  `amortize()` does, so a prepayment shows up as a lower installment, not an earlier finish. Worth
+  knowing before comparing the two models' output.
+- The invariant tolerances (exact / ₹0.01 / ₹1-per-person / ₹1) are not arbitrary and now say why
+  each is what it is — construction vs comparison vs human-facing threshold.
+
+## 2026-08-03 (later) — "Explain" tab: the loan in plain English (T-019)
+
+**Summary:** A layman's view of the loan — what happened to it, why it costs what it does, and where
+it stands — built on the imported bank-schedule data and the engines that already existed. New tab
+**Explain**, second in the nav.
+
+**What it answers, in order:** what you borrowed vs what you repay (and rupees repaid per rupee
+borrowed) · why the debt grew before it shrank, with the moratorium and the peak · where all the
+money goes, as a waterfall built cause by cause · what the rate did · where it stands today · who is
+paying for it, per person · what closing today would save.
+
+**Changes:**
+- `src/engine/explain.ts` (new, pure) — `explainLoan()` assembles the narrative facts: headline
+  totals, the capitalization story, a `MoneyStep[]` bridge, the rate journey, and progress as at the
+  reference date. Nothing simulated; every figure derives from pool/counterfactual results.
+- `src/components/storyCharts.tsx` (new) — `MoneyBridge` (waterfall: the total built up cause by
+  cause, which a pie cannot show) and `RateJourneyChart` (a `stepAfter` staircase, because a rate
+  holds flat until reset and a sloping line would imply drift). `src/lib/storyColors.ts` holds the
+  fixed hue order outside the component so fast refresh still works.
+- `src/pages/Story.tsx` (new) — registered in `App.tsx`, `useUiStore`'s `Tab`, and the palette.
+  Reuses `PoolBalanceChart`; cross-links to Insights / Settlement / Closure / Division.
+- 219 tests (+13). `tsc -b` clean, eslint 0/0, build green.
+
+**Colour was computed, not eyeballed.** Ran the dataviz validator over the candidate Catppuccin
+steps. The first pick (blue/yellow/peach/red) failed hard — peach↔yellow ΔE 1.7 under deuteranopia
+and 9.7 even with full colour vision. Settled on `blue → peach → mauve → teal`, fixed order, never
+cycled: light passes every check; dark passes CVD separation and the normal-vision floor but misses
+the lightness band, as every Mocha pastel does — a property of the locked design system. Compensated
+as the method requires: direct value label on every bar plus the same figures repeated as text.
+
+**Three bugs the tests did not catch — reading the rendered page did.** This is the argument for
+step 7 of the procedure:
+1. *"−21.3% of the borrowed amount has been repaid."* `disbursed − outstanding` goes negative
+   whenever capitalization has pushed the balance above the disbursement — most of this loan's life.
+   Progress now measures against the high-water mark, degenerating to the ordinary meaning on a loan
+   that never capitalizes.
+2. *"₹13.71 L paid, of which ₹20.38 L went on interest"* — "of which" was simply false: that interest
+   was charged, not paid. Reworded. My first fix then over-corrected into asserting interest always
+   exceeds payments, which only holds during the moratorium; a test now pins both directions.
+3. *"avoids 100% of the interest still to come"* — true of any closure, therefore useless. Now stated
+   as the saving against the held-to-term total.
+
+Mobile then caught a fourth: five sentence-length axis labels collided into a smear at 390px, so
+`MoneyStep` gained a `short` label for the axis while the full wording stays in the list below.
+Verified at 390px in both themes.
+
+## 2026-08-03 — Dev-server bring-up on Windows + stale-dependent-state audit (T-015)
+
+**Summary:** Brought the app up on the Windows box, drove every page and the real bank-PDF import in
+Chrome, then chased one reported allocation gap down to a class of bug and swept the whole app for it.
+Six fixes. Branch `feat/shared-pool-division`; nothing pushed.
+
+**Environment:** `node_modules` was stale/partial from the Linux machine (no `.bin`); `npm install`
+repaired it (317 packages). `npm test` 184→197, `tsc -b` clean, `npm run build` green.
+Dev server http://localhost:5173. The chrome-devtools MCP profile was held by a stale browser —
+killed the `chrome-devtools-mcp\chrome-profile` processes (its own cache Chrome, not the user's).
+
+**Verification pass (before any change):** all 14 tabs render, no JS errors. Only console error is
+`GET localhost:8000/api/health ERR_CONNECTION_REFUSED` — backend off, local-first fallback works
+(Import badge reads "local parser"). Exports all fire: CSV 12 KB, XLSX 65 KB, 3 statement PDFs,
+3 `.ics`, JSON backup. Loaded `docs/ref_files/<schedule>.pdf` through the real file picker: detected
+as a full schedule report and reconciled **to the rupee** against the report's own summary — total
+payment, gross interest, capitalized total, peak balance (ins.36) and payoff (ins.51) all exact.
+
+**The bug and its class.** People showed an "Under-allocated by …" banner. `setAllocationMode`
+swapped the *unit* without converting the *numbers*: percent 50/30/20 was reread as ₹50/₹30/₹20, so
+the gap was exactly `principal − 100`. Not an import bug. That framing — **state changed in one
+place, dependent state left stale or reinterpreted** — turned out to describe five more.
+
+**Changes:**
+- `src/engine/allocation.ts` — `convertAllocations()` (into `amount`: materialise the rupee split,
+  residue on the last person; into `percent`/`shares`: normalise weights to 100, even split when all
+  weights are zero) and `rescaleAmounts()` (proportional rescale onto a changed principal).
+- `src/store/useLoanStore.ts` — `setAllocationMode` converts borrower values; new
+  `rescaleAllocations()`; `removeBorrower` also drops payments whose `paidTo` is the departing person
+  (its own comment already claimed this) — those never reach the bank and can never settle.
+- `src/pages/People.tsx` — "Rescale to ₹…" button on the gap banner (amount mode).
+- `src/pages/Reports.tsx` — one `snapshotData()` for Export JSON *and* Save-to-server, now including
+  `settlements`. Both previously omitted it; `PersistedState.settlements` is optional for import
+  back-compat, so TypeScript never flagged the silent data loss.
+- `src/lib/borrowers.ts` (new) — `resolveBorrowerId`, applied at render *and* on save in
+  `Ledger.tsx` (×4 fields), `Payments.tsx`, `Import.tsx`, so a `<select>`'s displayed value and the
+  saved id cannot diverge.
+- `src/pages/Ledger.tsx` — `paidTo` falls back to `bank` when it equals the payer (self-reimbursement
+  was recordable by picking a target then changing "Who paid"); entries carry `fromId`/`toId` so the
+  movement filter matches ids, not display names.
+- Tests: `engine.test.ts` +6 (mode conversion, rescale), `store/useLoanStore.test.ts` (new) — store
+  invariants incl. the removal filter and `resolveBorrowerId`. 197 total.
+
+**Verified in-browser after the fixes:** rescale produces a 50/30/20 rupee split summing exactly to
+the imported principal; percent→shares→amount→percent round-trip clean; over-typing one person's
+amount flags "Over-allocated by …" with the right figure; exported JSON now carries `settlements`;
+removing a person takes their inbound reimbursement with them; after a removal every select's value
+is present in its own options.
+
+**Then, same session — T-016 (per-person to date) and T-017 (lint + rate-only parser):**
+- `engine/pool.ts::poolTotalsAsOf(pool, asOf)` (new, pure) + `PoolBorrowerToDate` — the pooled result
+  cut at a date rather than summed over the whole schedule.
+- `components/PerPersonToDate.tsx` (new) on the Dashboard: person · share of loan · paid to bank ·
+  interest to date · principal repaid · outstanding, with a totals row. `paidToBank` comes from the
+  settlement report (money actually sent) while the rest is what the schedule charges them; the
+  banner says so, because conflating the two is the whole reason the Settlement tab exists.
+- `pages/Division.tsx` — `<tfoot>` total on the re-division worksheet, over the **filtered** range
+  rather than the paged-in rows, so "Show 36 more" cannot change the total.
+- `pdfParseCore.ts` — `parseDate` now reads the hyphenated `07-Mar-2022` form, and `rowsFromLines`
+  carries the last date forward two lines so a rate printed *under* its date is picked up. That is
+  why "Just the rates instead" found nothing on a schedule report; it works now.
+- `CommandPalette.tsx` rebuilt as outer (⌘K listener) + inner `Palette` that mounts on open, which
+  deletes both `set-state-in-effect` errors; its JSON-export command was a third site dropping
+  `settlements` — fixed. `poolCharts.tsx::CrossoverChart` re-derived as a memoized `reduce`;
+  `counterfactual.ts::stripMoratorium` simplified. `npx eslint src/` now reports 0 errors, 0 warnings.
+- 197 → **204 tests**. Cross-checks: the new table's interest-to-date total equals Division's
+  "interest charged to date", its outstanding total equals Division's "outstanding now" and the
+  Closure payoff, and the worksheet's all-periods total equals the bank report's gross interest.
+
+**T-018 — the `Reconciliation drift` banner was a false positive.** Earlier notes called it "expected
+for this loan"; that was wrong. `loan.ts` compared the sum of per-person interest against the whole
+loan amortized once, but built that reference **without payments** while the per-person schedules fold
+prepayments in. Deleting the single imported lump payment made the banner vanish — the "drift" was the
+interest that prepayment saved, dressed up as an error, on a check whose tolerance is a rupee a head.
+Folding the same prepayments into the reference did not fix it and should not have: a lump against one
+person's slice shortens their small schedule far more than the same lump shortens the master balance,
+so the models are genuinely incomparable once payments exist. Reconciliation now compares the
+**payment-free baseline** on both sides — the question it was built to answer (is the split and its
+rounding right?), independent of repayment history. Baselines are only re-derived when payments exist.
++2 tests (206). Verified: banner gone with the lump payment restored, `Allocation: Balanced`, and the
+check still fails on a real allocation gap while payments exist.
+
+**Notes / not done:**
+- Per-person `startDate` / `tenureMonthsOverride` still move the two sides apart, legitimately — the
+  banner text already says to check overrides.
+- Dashboard/Schedule/Reports still run the old independent-sub-loan engine, so their totals differ
+  from Division/Settlement/Closure for this loan. The new per-person table reads the pool engine so
+  the Dashboard has at least one per-person view that agrees. Migrating the rest is an open question.
+
+## 2026-07-24 13:45 — Shared-pool division, early closure, 200+ feature backlog
+
+**Summary:** Reworked the app to model the real loan — one bank balance whose interest is re-divided
+across three borrowers — and shipped Division / Ledger / Settlement / Closure tabs, a full-loan PDF
+import, and a 204-feature backlog. All on branch `feat/shared-pool-division`; nothing pushed.
+
+**Changes:**
+- `src/engine/pool.ts` (new) — pooled balance, interest re-divided pro-rata by outstanding;
+  grace/EMI phases, capitalization (moratorium), 30U/360 mid-period rate + payment proration,
+  broken-period interest. Reproduces the real bank schedule to the rupee (142 installments).
+- `src/engine/settlement.ts` (new) — who-owes-whom; divides what actually reached the bank so
+  positions net to zero; minimal-transfer settle-up.
+- `src/engine/closure.ts` (new) — early-closure economics: payoff, interest saved vs term, per-person
+  settlement, RBI foreclosure-charge note.
+- `src/engine/dates.ts` — `days30U360`; `types.ts` — LoanPhase/Settlement/pool+closure types.
+- `src/lib/bankSchedule.ts` (new) + `bankScheduleToLoan()` — parse a bank "Schedule Details" report
+  and build a MasterLoan; `Import.tsx` detects it and loads the whole loan (review-first).
+- `src/lib/pdfParse.ts` — de-rotate `/Rotate 90` pages (browser pdf.js was scrambling the table).
+- `src/lib/tableTools.ts` + `components/TableToolbar.tsx` — date-range / FY quick-range filtering and
+  click-to-sort; wired into the Division worksheet.
+- `src/pages/Division|Ledger|Settlement|Closure.tsx` (new); `components/poolCharts.tsx` (new charts).
+- `docs/FEATURE-ANALYSIS.md` (new) — 204 features across 5 lenses (accountant, economist, data
+  analyst/engineer/scientist) with a tranche build order.
+- `STATUS.md` — full resume state.
+
+**Decisions:**
+- Fixed principal split, interest follows balance (user choice) — whoever repays faster carries less
+  future interest. Added a second engine mode rather than touching `amortize.ts`; its
+  negative-amortization guard stays, and existing pages keep the old engine (they show a drift warning
+  for this loan — expected).
+- Seed stays a generic demo; the real loan loads at runtime so no real figures enter the public repo.
+- Real-loan reconciliation runs as gitignored `*.localcheck.ts` (`npm run test:local`); committed
+  suites use synthetic fixtures.
+
+**Bugs found & fixed (several only surfaced against real data / in a real browser):**
+- `regular` payments were double-counted; settlement model collapsed everyone to debtors and reported
+  "square" while someone was owed; sub-rupee dust demanded transfers; a rounding tail spawned a 143rd
+  installment; two PII leaks I had created (unignored `REFERENCE-FILES.md`, real IDs in a prompt
+  example); the `/Rotate 90` PDF extraction.
+
+**Follow-ups:**
+- [ ] Tranche 4: `src/engine/counterfactual.ts` — no-moratorium / fixed-rate scenarios + cost-driver
+  attribution → Insights tab.
+- [ ] Tranches 5–7: data-analyst pack, data-engineer exports/backup, accountant 80E certificate.
+- [ ] Machine was RAM-starved; run tests with `NODE_OPTIONS=--max-old-space-size=768 vitest --pool=threads --no-file-parallelism`.
+- [ ] Not pushed / not merged to `main` by request.
+
 ## 2026-06-18 13:20 — Docker stack + backend (SQLite storage + Claude PDF validation)
 
 **Summary:** Containerized the app and added an optional FastAPI backend for server-side storage and Claude-powered PDF validation. Decisions (asked): Claude CLI (subscription) · backend SQLite on a volume · PDF as text + page images. Verified the full stack end-to-end in containers. No deploy — local Docker only.

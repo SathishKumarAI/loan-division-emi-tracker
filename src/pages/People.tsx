@@ -2,13 +2,22 @@ import { useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
-import { Card, Button, Input, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { Button, Input, Field, Banner, Tag, EmptyState } from '../components/ui'
+import { PageHeader, Section } from '../components/layout'
 import { formatINR } from '../engine'
 import { formatPct } from '../lib/format'
 
 export function People() {
-  const { loan, borrowers, addBorrower, updateBorrower, removeBorrower, restoreBorrower, setAllocationMode } =
-    useLoanStore()
+  const {
+    loan,
+    borrowers,
+    addBorrower,
+    updateBorrower,
+    removeBorrower,
+    restoreBorrower,
+    setAllocationMode,
+    rescaleAllocations,
+  } = useLoanStore()
   const toast = useUiStore((s) => s.toast)
   const result = useLoanResult()
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -31,19 +40,21 @@ export function People() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-text">People</h1>
-          <p className="text-sm text-subtext0">
-            Divide the {formatINR(loan.principal)} master principal. Changes recompute everything live.
-          </p>
-        </div>
-        <Button variant="primary" onClick={() => addBorrower()}>+ Add person</Button>
-      </div>
+      <PageHeader
+        eyebrow="The people"
+        title="People"
+        answers={`Who shares this loan and how the ${formatINR(loan.principal)} principal is split between them. Changes recompute everything live.`}
+        actions={
+          <Button variant="primary" onClick={() => addBorrower()}>
+            Add person
+          </Button>
+        }
+      />
 
-      <Card
+      <Section
+        boxed
         title="Allocation method"
-        subtitle="How the master principal is split across people"
+        hint="How the master principal is split across people"
         actions={
           <div className="flex gap-1">
             {(['amount', 'percent', 'shares'] as const).map((m) => (
@@ -60,16 +71,25 @@ export function People() {
       >
         {!result.allocation.ok ? (
           <Banner kind={result.allocation.gap > 0 ? 'warning' : 'error'}>
-            {result.allocation.gap > 0
-              ? `Under-allocated by ${formatINR(result.allocation.gap)} — the people don't cover the full principal.`
-              : `Over-allocated by ${formatINR(Math.abs(result.allocation.gap))} — the shares exceed the principal.`}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                {result.allocation.gap > 0
+                  ? `Under-allocated by ${formatINR(result.allocation.gap)} — the people don't cover the full principal.`
+                  : `Over-allocated by ${formatINR(Math.abs(result.allocation.gap))} — the shares exceed the principal.`}
+              </span>
+              {loan.allocationMode === 'amount' && (
+                <Button variant="outline" onClick={rescaleAllocations}>
+                  Rescale to {formatINR(loan.principal)}
+                </Button>
+              )}
+            </div>
           </Banner>
         ) : (
           <Banner kind="success">
             Allocations reconcile exactly to {formatINR(loan.principal)}.
           </Banner>
         )}
-      </Card>
+      </Section>
 
       {borrowers.length === 0 ? (
         <EmptyState title="No people yet" hint="Add a person to start dividing the loan." />
@@ -83,7 +103,7 @@ export function People() {
                   100
                 : 0
             return (
-              <Card key={b.id} className="!p-0">
+              <Section boxed key={b.id} className="!p-0">
                 <div className="flex items-start justify-between gap-3 border-b border-surface0 p-4">
                   <div className="flex-1 space-y-2">
                     <Input
@@ -162,7 +182,7 @@ export function People() {
                     ))}
                   </div>
                 )}
-              </Card>
+              </Section>
             )
           })}
         </div>
@@ -173,9 +193,11 @@ export function People() {
 
 function Stat({ label, value, accent }: { label: string; value: string; accent?: 'interest' }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-baseline justify-between gap-3">
       <span className="text-subtext0">{label}</span>
-      <span className={accent === 'interest' ? 'font-medium text-interest' : 'font-medium text-text'}>{value}</span>
+      <span className={`t-figure-inline ${accent === 'interest' ? 'text-interest' : 'text-text'}`}>
+        {value}
+      </span>
     </div>
   )
 }

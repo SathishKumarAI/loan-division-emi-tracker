@@ -1,16 +1,33 @@
 # Loan Division & Variable-Rate EMI Tracker
 
-A browser-based React app that manages **one bank loan divided among several people**. A single master principal is split across borrowers; each repays their share on an **EMI (reducing-balance)** basis under a **shared variable interest-rate timeline**. Every figure is shown **like an accountant's worksheet** — expand any number to see the formula, inputs, and steps behind it.
+A browser-based React app that manages **one bank loan shared by several people**. The bank charges interest on a single outstanding balance; that charge is re-divided each month by what each person still owes, under a **shared variable interest-rate timeline**. Every figure is shown **like an accountant's worksheet** — expand any number to see the formula, inputs, and steps behind it.
 
-> No backend, no Docker. Runs entirely in the browser; data persists locally and exports/imports as JSON.
+> Local-first: it runs entirely in the browser and persists to localStorage. An **optional** backend adds server-side storage and Claude-powered PDF validation.
 
 ## Status
 
 | Stage | Scope | State |
 |-------|-------|-------|
-| **1 — Core engine** | Decimal-safe reducing-balance EMI, per-person + consolidated schedules, variable-rate resets (tenure / EMI / combination), last-EMI residual, negative-amortization guard, reconciliation invariant | ✅ done, 29 tests green |
+| **1 — Core engine** | Decimal-safe reducing-balance EMI, per-person + consolidated schedules, variable-rate resets (tenure / EMI / combination), last-EMI residual, negative-amortization guard, reconciliation invariant | ✅ done |
 | **2 — Transparency & UX** | Accountant's-worksheet schedule, KPI cards, charts (balance, principal-vs-interest, crossover), payments + prepayment, CSV/PDF export, RBI-style statement | ✅ done |
-| **3 — Import & polish** | Browser PDF ingestion (parse-then-confirm + manual fallback), what-if scenarios + rate-shock slider, audit trail/version history, milestone notifications, .ics reminders | ✅ done, 41 tests green |
+| **3 — Import & polish** | Browser PDF ingestion (parse-then-confirm + manual fallback), what-if scenarios + rate-shock slider, audit trail/version history, milestone notifications, .ics reminders | ✅ done |
+| **4 — Pooled division** | One bank balance with interest re-divided pro-rata, grace/moratorium phases with deliberate capitalization, 30U/360 mid-period proration, full bank-schedule import, Division / Ledger / Settlement / Closure tabs | ✅ done |
+| **5 — Reading the loan** | Explain (plain English), Insights (Shapley cost attribution + rate shocks), Compare (true cost of a quote), financial-year and Section 80E views, contribution over time | ✅ done |
+| **6 — The math, documented** | `docs/math/` — every calculation written out, readable in-app under **The math** | ✅ done |
+
+**271 tests** (Vitest) · `tsc -b` clean · eslint 0/0.
+
+## The two models
+
+Both arrangements are legitimate; the app runs the first, because it is what a shared bank loan actually does.
+
+| | **Pooled** (`computePool`) | **Independent sub-loans** (`computeLoan`) |
+|---|---|---|
+| The bank sees | One account, one balance, one charge | n/a — a private construction |
+| Interest divides on | Each person's share of the balance **that period** | Fixed at disbursement |
+| One person prepays | Their share shrinks, so they carry less of every future charge | Only their own sub-loan changes |
+
+Written out in full: [`docs/math/03-division.md`](docs/math/03-division.md).
 
 ## Configured conventions (this build)
 
@@ -54,12 +71,13 @@ When the backend is up, the **Import PDF** tab sends the document to Claude — 
 
 ```
 src/
-  engine/     pure calculation core (see engine/README.md)
+  engine/     pure calculation core (see engine/README.md, docs/math/)
   store/      Zustand state + localStorage persistence
   components/ reusable UI (KPI cards, schedule table, charts, worksheet)
-  pages/      Dashboard, People, Loan Setup, Schedule, Payments,
-              Scenarios, Import (PDF), Reports, History (audit trail)
-  lib/        export, formatting, PDF parsing helpers
+  pages/      Dashboard · Explain · Schedule · Division · Insights · Scenarios ·
+              Closure · Compare · People · Ledger · Settlement · Payments ·
+              Loan setup · Import (PDF) · Reports · History · The math
+  lib/        export, formatting, PDF parsing, the nav model
 ```
 
 ## UI/UX & accessibility
@@ -70,7 +88,19 @@ Heavy libraries (Recharts, pdf.js, SheetJS, jsPDF) are code-split and lazy-loade
 
 ## Where the formulas live
 
-[`src/engine/README.md`](src/engine/README.md) documents the EMI formula, the keep-EMI tenure solve, the residual last installment, the reset strategies, and how to validate the engine against a real bank schedule.
+[`docs/math/`](docs/math/README.md) is the written form of the engine — one doc per group of modules, each with the formula, why that formula and not another, a worked example, and the invariant it has to satisfy. **The same docs are readable inside the app**, under **Setup & data → The math**.
+
+| Doc | Answers |
+|---|---|
+| [Foundations](docs/math/01-foundations.md) | Money, rounding, dates and rates before any interest is charged |
+| [EMI and the schedule](docs/math/02-emi-and-schedule.md) | The formula, rate resets, the residual last installment, prepayments, flat interest |
+| [Dividing the loan](docs/math/03-division.md) | Allocation, the pooled model, and how the two models differ |
+| [Who owes whom](docs/math/04-settlement.md) | Fair share, net position, minimal transfers, carrying the float |
+| [Closure and scenarios](docs/math/05-closure-and-scenarios.md) | Closing early, Shapley cost attribution, rate shocks |
+| [Cost and reporting](docs/math/06-cost-and-reporting.md) | True cost of a quote, financial years and 80E, the bank-PDF import |
+| [Invariants](docs/math/07-invariants.md) | What must always hold, the tolerances, how to validate against a bank schedule |
+
+Every worked number in those docs is real engine output, asserted in `src/engine/docs.test.ts` — a doc that drifts from the code fails the suite. [`src/engine/README.md`](src/engine/README.md) is the quick module map.
 
 ## License
 

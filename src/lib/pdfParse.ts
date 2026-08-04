@@ -24,7 +24,15 @@ export interface PdfParseResult {
   pageCount: number
 }
 
-/** Extract text from a PDF File and reconstruct lines by y-coordinate. */
+/**
+ * Extract text from a PDF File and reconstruct lines by their on-screen row.
+ *
+ * Coordinates are mapped through the page viewport before grouping, so pages
+ * with an intrinsic rotation (many bank exports are landscape tables rendered
+ * `/Rotate 90`) come out in reading order rather than transposed. In viewport
+ * space y increases downward, so rows sort ascending; a tolerance groups items
+ * whose baselines differ by a hair.
+ */
 export async function extractPdfLines(
   file: File,
 ): Promise<{ lines: string[]; rawText: string; pageCount: number }> {
@@ -33,23 +41,38 @@ export async function extractPdfLines(
   const lines: string[] = []
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p)
+    // A scale-1 viewport carries the page's own rotation.
+    const viewport = page.getViewport({ scale: 1 })
     const content = await page.getTextContent()
-    // Group text items by rounded y; within a row, order by x.
-    const byRow = new Map<number, { x: number; s: string }[]>()
+
+    // Project each item into viewport (rendered) space.
+    const items: { x: number; y: number; s: string }[] = []
     for (const item of content.items as { str: string; transform: number[] }[]) {
       if (!item.str.trim()) continue
-      const y = Math.round(item.transform[5])
-      const x = item.transform[4]
-      const arr = byRow.get(y) ?? []
-      arr.push({ x, s: item.str })
-      byRow.set(y, arr)
+      const t = pdfjs.Util.transform(viewport.transform, item.transform)
+      items.push({ x: t[4], y: t[5], s: item.str })
     }
-    // Pages render top-to-bottom = descending y in PDF space.
-    const ys = [...byRow.keys()].sort((a, b) => b - a)
-    for (const y of ys) {
-      const row = byRow.get(y)!.sort((a, b) => a.x - b.x)
+
+    // Cluster into rows by y, tolerating small baseline differences, then read
+    // each row left-to-right.
+    items.sort((a, b) => a.y - b.y || a.x - b.x)
+    const ROW_TOL = 3
+    let rowY = Number.NEGATIVE_INFINITY
+    let row: { x: number; s: string }[] = []
+    const flush = () => {
+      if (!row.length) return
+      row.sort((a, b) => a.x - b.x)
       lines.push(row.map((r) => r.s).join(' ').replace(/\s+/g, ' ').trim())
+      row = []
     }
+    for (const it of items) {
+      if (it.y - rowY > ROW_TOL) {
+        flush()
+        rowY = it.y
+      }
+      row.push({ x: it.x, s: it.s })
+    }
+    flush()
   }
   return { lines, rawText: lines.join('\n'), pageCount: doc.numPages }
 }

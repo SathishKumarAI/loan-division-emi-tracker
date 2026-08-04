@@ -26,11 +26,11 @@ export function ScheduleTable({ schedule }: { schedule: Schedule }) {
     <>
       {/* Table — md and up */}
       <div
-        className="hidden overflow-auto rounded-lg border border-surface0 md:block"
+        className="hidden overflow-auto rounded-xl border border-surface0 md:block"
         style={{ maxHeight: 560 }}
       >
-        <table className="w-full border-collapse text-sm tnum">
-          <thead className="sticky top-0 z-10 bg-mantle text-left text-xs uppercase tracking-wide text-subtext0">
+        <table className="w-full border-collapse text-sm">
+          <thead className="sticky top-0 z-10 bg-mantle">
             <tr>
               <Th>#</Th>
               <Th>Due</Th>
@@ -56,12 +56,12 @@ export function ScheduleTable({ schedule }: { schedule: Schedule }) {
                     aria-expanded={isOpen}
                   >
                     <Td>
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1 tnum">
                         <span className="text-overlay0">{isOpen ? '▾' : '▸'}</span>
                         {r.index}
                       </span>
                     </Td>
-                    <Td>{formatDate(r.dueDate)}</Td>
+                    <Td className="whitespace-nowrap">{formatDate(r.dueDate)}</Td>
                     <Td right>
                       <span className="inline-flex items-center gap-1">
                         {formatPct(r.annualRatePct)}
@@ -112,9 +112,9 @@ export function ScheduleTable({ schedule }: { schedule: Schedule }) {
                   {r.rateChanged && <Tag color="yellow">reset</Tag>}
                   {r.isFinal && <Tag color="mauve">final</Tag>}
                 </span>
-                <span className="tnum text-sm text-text">{formatINR(r.emi)}</span>
+                <span className="t-figure-inline text-text">{formatINR(r.emi)}</span>
               </button>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-surface0 px-3 py-2 text-xs tnum">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-surface0 px-3 py-2 text-xs">
                 <Cell label="Rate" value={formatPct(r.annualRatePct)} />
                 <Cell label="Opening" value={formatINR(r.openingBalance)} />
                 <Cell label="Interest" value={formatINR(r.interest)} accent="text-interest" />
@@ -137,9 +137,7 @@ export function ScheduleTable({ schedule }: { schedule: Schedule }) {
 function Worksheet({ row, trace }: { row: ScheduleRow; trace: RowTrace }) {
   return (
     <div className="rounded-lg border border-surface0 bg-card p-4">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-subtext0">
-        Show the math — installment #{row.index}
-      </p>
+      <p className="t-label mb-2 text-overlay0">Show the math — instalment #{row.index}</p>
       <p className="mb-2 font-mono text-xs text-mauve">{trace.formula}</p>
       <ol className="space-y-1">
         {trace.steps.map((s, i) => (
@@ -158,16 +156,27 @@ function Worksheet({ row, trace }: { row: ScheduleRow; trace: RowTrace }) {
 
 function Cell({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-baseline justify-between gap-3">
       <dt className="text-subtext0">{label}</dt>
-      <dd className={accent ?? 'text-text'}>{value}</dd>
+      <dd className={`t-figure-inline ${accent ?? 'text-text'}`}>{value}</dd>
     </div>
   )
 }
 
 function Th({ children, right }: { children: React.ReactNode; right?: boolean }) {
-  return <th className={`px-3 py-2 font-medium ${right ? 'text-right' : 'text-left'}`}>{children}</th>
+  return (
+    <th
+      scope="col"
+      className={`t-label px-3 py-2.5 text-overlay0 ${right ? 'text-right' : 'text-left'}`}
+    >
+      {children}
+    </th>
+  )
 }
+/**
+ * `right` marks a column of figures, which is also what decides the face: money
+ * is mono and tabular so the columns align on the digit, labels are not.
+ */
 function Td({
   children,
   right,
@@ -177,5 +186,11 @@ function Td({
   right?: boolean
   className?: string
 }) {
-  return <td className={`px-3 py-2 ${right ? 'text-right' : 'text-left'} ${className}`}>{children}</td>
+  return (
+    <td
+      className={`px-3 py-2.5 ${right ? 't-figure text-right text-[0.8125rem]' : 'text-left'} ${className}`}
+    >
+      {children}
+    </td>
+  )
 }

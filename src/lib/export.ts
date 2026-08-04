@@ -3,7 +3,7 @@
  * The heavy libraries (SheetJS, jsPDF) are loaded on demand via dynamic import
  * so they stay out of the main bundle and only download when an export runs.
  */
-import type { Schedule, ScheduleRow } from '../engine'
+import type { Schedule, ScheduleRow, FiscalYear } from '../engine'
 import { formatINR } from '../engine'
 import { formatDate } from './format'
 
@@ -51,6 +51,49 @@ export async function exportScheduleXLSX(schedule: Schedule, name: string) {
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Schedule')
   XLSX.writeFile(wb, `${name}.xlsx`)
+}
+
+/**
+ * Financial-year summary as CSV, with the per-person interest split out.
+ *
+ * Charged and paid are separate columns on purpose: they differ wherever
+ * interest was capitalized, and only the paid column belongs on a tax return.
+ */
+export function exportFiscalYearCSV(
+  years: FiscalYear[],
+  nameOf: (borrowerId: string) => string,
+  name: string,
+) {
+  const people = years[0]?.perBorrower.map((p) => p.borrowerId) ?? []
+  const head = [
+    'Financial Year',
+    'Installments',
+    'Interest Charged',
+    'Interest Capitalized',
+    'Interest Paid',
+    'Principal Repaid',
+    'Closing Balance',
+    ...people.flatMap((id) => [`${nameOf(id)} Interest Paid`, `${nameOf(id)} Principal Repaid`]),
+  ]
+  const lines = [head.join(',')]
+  for (const y of years) {
+    lines.push(
+      [
+        y.label,
+        y.installments,
+        y.interestCharged,
+        y.interestCapitalized,
+        y.interestPaid,
+        y.principalRepaid,
+        y.closingBalance,
+        ...people.flatMap((id) => {
+          const p = y.perBorrower.find((b) => b.borrowerId === id)
+          return [p?.interestPaid ?? 0, p?.principalRepaid ?? 0]
+        }),
+      ].join(','),
+    )
+  }
+  trigger(new Blob([lines.join('\n')], { type: 'text/csv' }), `${name}.csv`)
 }
 
 export function exportJSON(data: unknown, name: string) {
