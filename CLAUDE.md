@@ -72,7 +72,9 @@ docker compose up -d --build    # web http://localhost:8090  + backend http://lo
 - **The math:** `docs/math/` — seven docs covering every engine calculation (formula, why, worked
   example, invariants). Numbers in them are asserted by `src/engine/docs.test.ts`; update both together.
 - **Design notes:** `docs/AI-AND-BACKEND.md` (backend/AI options), `docs/UI-UX-APPLIED.md` (UX checklist mapping), `src/engine/README.md` (module map + how to validate vs a real bank schedule).
-- Commit trailer: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
+- Commit trailer: `Co-Authored-By: Claude <model> <noreply@anthropic.com>` — name the model that
+  actually wrote the commit (`Claude Opus 5`, …). History up to d1f8f7f says "Claude Opus 4.8 (1M
+  context)" because that model wrote it; don't retrofit the name onto later work.
 - **Not deployed** — local Docker only, by request.
 
 ## Where to continue (backlog)
