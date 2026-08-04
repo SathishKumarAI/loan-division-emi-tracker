@@ -18,6 +18,7 @@ const Division = lazy(() => import('./pages/Division').then((m) => ({ default: m
 const Ledger = lazy(() => import('./pages/Ledger').then((m) => ({ default: m.Ledger })))
 const Settlement = lazy(() => import('./pages/Settlement').then((m) => ({ default: m.Settlement })))
 const Closure = lazy(() => import('./pages/Closure').then((m) => ({ default: m.Closure })))
+const Compare = lazy(() => import('./pages/Compare').then((m) => ({ default: m.Compare })))
 const Insights = lazy(() => import('./pages/Insights').then((m) => ({ default: m.Insights })))
 const Payments = lazy(() => import('./pages/Payments').then((m) => ({ default: m.Payments })))
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
@@ -123,6 +124,7 @@ export default function App() {
               {tab === 'ledger' && <Ledger />}
               {tab === 'settlement' && <Settlement />}
               {tab === 'closure' && <Closure />}
+              {tab === 'compare' && <Compare />}
               {tab === 'insights' && <Insights />}
               {tab === 'payments' && <Payments />}
               {tab === 'scenarios' && <Scenarios />}

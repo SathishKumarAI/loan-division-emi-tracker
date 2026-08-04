@@ -15,6 +15,7 @@ export type Tab =
   | 'ledger'
   | 'settlement'
   | 'closure'
+  | 'compare'
   | 'insights'
   | 'payments'
   | 'scenarios'
@@ -46,8 +47,19 @@ interface UiStore {
 
 let toastSeq = 0
 
+/**
+ * Compare writes its inputs into the hash so a comparison can be sent to
+ * someone. That link has to open on Compare, not on the Dashboard — this is the
+ * one place the URL feeds navigation, and it stays a prefix check rather than a
+ * second routing model.
+ */
+const tabFromHash = (): Tab =>
+  typeof window !== 'undefined' && window.location.hash.startsWith('#compare')
+    ? 'compare'
+    : 'dashboard'
+
 export const useUiStore = create<UiStore>()((set) => ({
-  tab: 'dashboard',
+  tab: tabFromHash(),
   setTab: (t) => set({ tab: t }),
   paletteOpen: false,
   setPaletteOpen: (open) => set({ paletteOpen: open }),

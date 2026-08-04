@@ -32,6 +32,7 @@ export const NAV: NavGroup[] = [
       { id: 'insights', label: 'Insights' },
       { id: 'scenarios', label: 'Scenarios' },
       { id: 'closure', label: 'Closure' },
+      { id: 'compare', label: 'Compare' },
     ],
   },
   {
