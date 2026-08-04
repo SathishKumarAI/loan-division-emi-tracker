@@ -207,3 +207,19 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
   "Interest paid" → **"Interest charged"**, caption "to date, paid or capitalized".
 - 2026-08-04 COVERS part of Tranche 5 — the year-on-year interest view and a current-view export.
   Still open from that tranche: contribution-over-time, and export from other tabs.
+
+### T-024 — contribution over time (completes Tranche 5)
+- 2026-08-04 DONE — `src/engine/contribution.ts`: `contributionOverTime()` evaluates the settlement
+  position at every installment date up to `asOf`, and `floatPeaks()` names who carried the most,
+  for how long, and when it peaked. No position math of its own — each point calls
+  `computeSettlement`, so the series ends exactly where the Settlement tab sits; a test asserts that
+  field by field. 6 tests (252 total).
+- 2026-08-04 UI — `FloatOverTimeChart` in `poolCharts.tsx`, on Settlement under "Who has been
+  carrying it": one line per person against a zero baseline, above the line = money they are owed.
+  On the seed loan Asha is ahead for 23 of 51 installments, peaking at ₹89,063.66 — which is the
+  same figure the Positions table shows.
+- 2026-08-04 AUDIT NOTE — `poolCharts` already had `ContributionTimeline`, but it plots what the
+  *schedule attributes* per person (outstanding / interest / principal shares). This is the other
+  half: what money each person *actually sent*. Both kept; doc comments now say which answers which.
+- 2026-08-04 TRANCHE 5 CLOSED — period-over-period + YoY interest and current-view export shipped in
+  T-023, contribution-over-time here.

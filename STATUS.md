@@ -5,11 +5,11 @@ Update this when you STOP working, not when you start.
 - **Last touched:** 2026-08-04
 - **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
 - **Where I stopped:** T-015…T-020 done, then **T-021 Compare tab (stages 0–2, `595c103`)**,
-  **T-022 pool-engine migration (`8d328c5`)** and **T-023 financial year + 80E (`832205f`)**.
-  **246 tests pass**, `tsc -b` clean, eslint 0/0, build green. 10 commits on this branch, nothing
+  **T-022 pool-engine migration (`8d328c5`)**, **T-023 financial year + 80E (`832205f`)** and
+  **T-024 contribution over time (`639a129`)**.
+  **252 tests pass**, `tsc -b` clean, eslint 0/0, build green. 12 commits on this branch, nothing
   pushed.
-- **Next action:** contribution-over-time (the rest of Tranche 5), or T-021 stages 3–6, or T-006
-  multi-format export / data-quality panel.
+- **Next action:** T-021 stages 3–6, or T-006 multi-format export / data-quality panel.
 - **Blocked on:** nothing.
 - **Standing instruction (2026-08-04):** don't ask which option to take — take the recommendation,
   say so in one line, keep building. Gates in a staged spec are notes, not stops.
@@ -66,12 +66,23 @@ Reports now has "Year by year" (with CSV export incl. the per-person split) and 
 interest paid, by person", the latter stating that these are computed figures, not a lender's
 certificate.
 
-### 4. Not requested, recorded only
-- **Tranche 5 (data analyst)** — YoY interest and a current-view export are **done** under T-023.
-  Still open: contribution-over-time, and export from the other tabs.
+### 4. T-024 contribution over time — DONE (2026-08-04), Tranche 5 closed
+
+`src/engine/contribution.ts` evaluates the settlement position at every installment up to `asOf` by
+calling `computeSettlement` per point — so the series **ends exactly where the Settlement tab sits**,
+by construction. `floatPeaks()` names who carried the group and when it peaked. Charted on
+Settlement as `FloatOverTimeChart` ("Who has been carrying it").
+
+Note for whoever extends this: `poolCharts.ContributionTimeline` plots what the **schedule
+attributes**; `FloatOverTimeChart` plots what people **actually paid**. Different questions, both
+wanted.
+
+### 5. Not requested, recorded only
+- **Tranche 5 is complete** (T-023 + T-024). Still unbuilt from later tranches: T-006 multi-format
+  export / backup-restore / data-quality panel, and export from tabs other than Reports.
 - **T-008…T-011** backlog, unchanged (cloud sync, penal charges, agreement PDF, PWA).
 
-### 5. Environment
+### 6. Environment
 - Dev server on :5173 is **stopped** — `npm run dev` to bring it back.
 - If a change doesn't appear in the browser: check what Vite **serves**
   (`curl localhost:5173/src/…`), not just the file on disk. Two dev servers running at once served a
@@ -101,6 +112,10 @@ Commits on top of `main`:
    the rupee (drivers add back exactly; per-person splits sum to totals).
 
 **Engine (`src/engine/`, pure + tested):**
+- `lending/` — quote costing: monthly-period IRR, quote constructors, `costOf`. Feeds Compare.
+- `poolAsLoan.ts` — projects a `PoolResult` into `LoanResult`; what `useLoanResult` runs on.
+- `fiscalYear.ts` — Indian FY aggregation, interest charged vs paid. Feeds Reports + 80E.
+- `contribution.ts` — settlement position at every installment; `floatPeaks`. Feeds Settlement.
 - `pool.ts` — one pooled balance, interest re-divided pro-rata by each person's outstanding.
   Grace/EMI phases, deliberate capitalization (moratorium), 30U/360 mid-period rate proration,
   mid-period payment proration, broken-period interest. Reproduces the real bank schedule to the rupee.
