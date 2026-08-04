@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLoanStore } from '../store/useLoanStore'
 import type { PersistedState } from '../store/useLoanStore'
 import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
+import { usePoolResult } from '../lib/usePoolResult'
 import { backendHealthy, saveDataset, getDataset } from '../lib/api'
 import { Button, Banner, Tag } from '../components/ui'
-import { PageHeader, Section } from '../components/layout'
-import { formatINR, activeAnnualRate } from '../engine'
+import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
+import { formatINR, activeAnnualRate, byFiscalYear } from '../engine'
 import { cmpISO } from '../engine'
-import { exportStatementPDF, exportICS, exportJSON } from '../lib/export'
+import { exportStatementPDF, exportICS, exportJSON, exportFiscalYearCSV } from '../lib/export'
 import { formatDate } from '../lib/format'
 
 export function Reports() {
@@ -16,6 +17,11 @@ export function Reports() {
   const { loan, borrowers, payments, asOf, importData, resetToSeed } = store
   const toast = useUiStore((s) => s.toast)
   const result = useLoanResult()
+  const pool = usePoolResult()
+  const years = useMemo(() => byFiscalYear(pool), [pool])
+  const nameOf = (id: string) => borrowers.find((b) => b.id === id)?.name ?? id
+  /** Whether any year rolled interest into the balance instead of paying it. */
+  const anyCapitalized = years.some((y) => y.interestCapitalized > 0)
   const fileInput = useRef<HTMLInputElement>(null)
   const [backendOk, setBackendOk] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -99,6 +105,133 @@ export function Reports() {
           title="Reports & export"
           answers="Per-person statements to hand over, calendar reminders for the due dates, and a full backup of everything in the app."
         />
+
+      <Section
+        title="Year by year"
+        hint="Indian financial years, 1 April to 31 March — what the loan charged and what was paid"
+        actions={
+          <Button
+            onClick={() => {
+              exportFiscalYearCSV(years, nameOf, 'loan-by-financial-year')
+              toast('Financial-year summary downloaded')
+            }}
+          >
+            Export CSV
+          </Button>
+        }
+      >
+        <DataTable
+          caption="Interest and principal by Indian financial year, with the per-person split"
+          head={
+            <>
+              <Th>Year</Th>
+              <Th align="right">Installments</Th>
+              <Th align="right">Interest charged</Th>
+              {anyCapitalized && <Th align="right">Of that, capitalized</Th>}
+              <Th align="right">Interest paid</Th>
+              <Th align="right">Principal repaid</Th>
+              <Th align="right">Closing balance</Th>
+            </>
+          }
+          foot={
+            <tr className="font-semibold">
+              <Cell>All years</Cell>
+              <Num>{years.reduce((n, y) => n + y.installments, 0)}</Num>
+              <Num accent="interest">
+                {formatINR(years.reduce((n, y) => n + y.interestCharged, 0))}
+              </Num>
+              {anyCapitalized && (
+                <Num>{formatINR(years.reduce((n, y) => n + y.interestCapitalized, 0))}</Num>
+              )}
+              <Num accent="interest">
+                {formatINR(years.reduce((n, y) => n + y.interestPaid, 0))}
+              </Num>
+              <Num accent="principal">
+                {formatINR(years.reduce((n, y) => n + y.principalRepaid, 0))}
+              </Num>
+              <Num>—</Num>
+            </tr>
+          }
+        >
+          {years.map((y) => (
+            <tr key={y.label} className="[&>td]:px-3 [&>td]:py-2.5">
+              <Cell>
+                <span className="font-medium text-text">{y.label}</span>
+                <span className="t-caption block text-subtext0">
+                  {formatDate(y.startDate)} – {formatDate(y.endDate)}
+                </span>
+              </Cell>
+              <Num>{y.installments}</Num>
+              <Num accent="interest">{formatINR(y.interestCharged)}</Num>
+              {anyCapitalized && <Num>{formatINR(y.interestCapitalized)}</Num>}
+              <Num accent="interest">{formatINR(y.interestPaid)}</Num>
+              <Num accent="principal">{formatINR(y.principalRepaid)}</Num>
+              <Num>{formatINR(y.closingBalance)}</Num>
+            </tr>
+          ))}
+        </DataTable>
+      </Section>
+
+      <Section
+        title="Section 80E — interest paid, by person"
+        hint="An education loan lets each borrower deduct the interest they paid that year. Capitalized interest is not paid interest, so it is excluded."
+      >
+        <DataTable
+          caption="Interest each person paid in each financial year, the figure Section 80E is claimed on"
+          head={
+            <>
+              <Th>Year</Th>
+              {borrowers.map((b) => (
+                <Th key={b.id} align="right">
+                  {b.name}
+                </Th>
+              ))}
+              <Th align="right">Total</Th>
+            </>
+          }
+          foot={
+            <tr className="font-semibold">
+              <Cell>All years</Cell>
+              {borrowers.map((b) => (
+                <Num key={b.id} accent="interest">
+                  {formatINR(
+                    years.reduce(
+                      (n, y) =>
+                        n + (y.perBorrower.find((p) => p.borrowerId === b.id)?.interestPaid ?? 0),
+                      0,
+                    ),
+                  )}
+                </Num>
+              ))}
+              <Num accent="interest">
+                {formatINR(years.reduce((n, y) => n + y.interestPaid, 0))}
+              </Num>
+            </tr>
+          }
+        >
+          {years.map((y) => (
+            <tr key={y.label} className="[&>td]:px-3 [&>td]:py-2.5">
+              <Cell>{y.label}</Cell>
+              {borrowers.map((b) => (
+                <Num key={b.id}>
+                  {formatINR(
+                    y.perBorrower.find((p) => p.borrowerId === b.id)?.interestPaid ?? 0,
+                  )}
+                </Num>
+              ))}
+              <Num accent="interest">{formatINR(y.interestPaid)}</Num>
+            </tr>
+          ))}
+        </DataTable>
+        <div className="mt-3">
+          <Banner kind="info">
+            These figures are computed from the schedule in this app, not issued by the lender. File
+            the bank&rsquo;s own interest certificate — ask for it under Section 80E — and use this
+            table to check it or to split the year between people. 80E covers interest only, never
+            principal, and applies to a loan taken for higher education.
+          </Banner>
+        </div>
+      </Section>
 
       <Section boxed title="Per-person statements" hint={`As of ${formatDate(asOf)} — principal & interest recovered, EMIs left, current APR`}>
         <div className="space-y-2">

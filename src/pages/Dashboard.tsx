@@ -75,17 +75,23 @@ export function Dashboard() {
           accent="principal"
           size="xl"
         />
+        {/*
+          These two say "charged", not "paid". The schedule charges interest
+          every month whether or not anyone sends money, and during this loan's
+          moratorium the charge was capitalized rather than paid. What actually
+          reached the bank is the Ledger's figure, shown per person below.
+        */}
         <Figure
-          label="Repaid to bank"
+          label="Accounted for"
           value={formatINRCompact(totals.repaid)}
-          caption={`${formatINRCompact(totals.principalRepaid)} principal · ${formatINRCompact(totals.interestPaid)} interest`}
+          caption={`${formatINRCompact(totals.principalRepaid)} principal cleared · ${formatINRCompact(totals.interestPaid)} interest charged`}
           accent="green"
           size="xl"
         />
         <Figure
-          label="Interest paid"
+          label="Interest charged"
           value={formatINRCompact(totals.interestPaid)}
-          caption="to date"
+          caption="to date, paid or capitalized"
           accent="interest"
           size="xl"
         />
