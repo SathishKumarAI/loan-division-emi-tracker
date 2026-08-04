@@ -4,11 +4,12 @@ Update this when you STOP working, not when you start.
 
 - **Last touched:** 2026-08-04
 - **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
-- **Where I stopped:** T-015…T-020 done, then **T-021 Compare tab (stages 0–2, `595c103`)** and
-  **T-022 pool-engine migration (`8d328c5`)**. **238 tests pass**, `tsc -b` clean, eslint 0/0, build
-  green. 8 commits on this branch, nothing pushed.
-- **Next action:** Tranche 5 (period-over-period + YoY interest, contribution-over-time,
-  current-view export), or finish T-021 stages 3–6, or the "Repaid to bank" rename in §2.
+- **Where I stopped:** T-015…T-020 done, then **T-021 Compare tab (stages 0–2, `595c103`)**,
+  **T-022 pool-engine migration (`8d328c5`)** and **T-023 financial year + 80E (`832205f`)**.
+  **246 tests pass**, `tsc -b` clean, eslint 0/0, build green. 10 commits on this branch, nothing
+  pushed.
+- **Next action:** contribution-over-time (the rest of Tranche 5), or T-021 stages 3–6, or T-006
+  multi-format export / data-quality panel.
 - **Blocked on:** nothing.
 - **Standing instruction (2026-08-04):** don't ask which option to take — take the recommendation,
   say so in one line, keep building. Gates in a staged spec are notes, not stops.
@@ -51,16 +52,26 @@ Left on the old engine on purpose: **Scenarios** (the pool has no `resetStrategy
 TENURE-vs-EMI comparison would collapse into identical rows) and `computeLoan` itself, which still
 models independent sub-loans and keeps its tests.
 
-Worth a small follow-up: the Dashboard's **"Repaid to bank" KPI means serviced-by-schedule, not cash
-sent** — it reads ₹25.73 L beside the table's "Paid to bank ₹1,99,330". Pre-existing wording, now
-more visible. A rename would fix it.
+The "Repaid to bank" wording flagged here was fixed under T-023 — the KPIs now read **"Accounted
+for"** and **"Interest charged"**.
 
-### 3. Not requested, recorded only
-- **Tranche 5 (data analyst)** — period-over-period + YoY interest, contribution-over-time,
-  current-view export. Pure code into `src/engine/`, then surface on Division/Reports.
+### 3. T-023 financial year + Section 80E — DONE (2026-08-04)
+
+`src/engine/fiscalYear.ts` cuts the pooled schedule by Indian FY and keeps **interest charged**
+separate from **interest paid**. They differ by lakhs on this loan: FY2022-23 charged ₹3.89 L,
+₹60,000 was paid, the rest capitalized. **80E is claimed on interest paid** — never report the
+charged figure as claimable.
+
+Reports now has "Year by year" (with CSV export incl. the per-person split) and "Section 80E —
+interest paid, by person", the latter stating that these are computed figures, not a lender's
+certificate.
+
+### 4. Not requested, recorded only
+- **Tranche 5 (data analyst)** — YoY interest and a current-view export are **done** under T-023.
+  Still open: contribution-over-time, and export from the other tabs.
 - **T-008…T-011** backlog, unchanged (cloud sync, penal charges, agreement PDF, PWA).
 
-### 4. Environment
+### 5. Environment
 - Dev server on :5173 is **stopped** — `npm run dev` to bring it back.
 - If a change doesn't appear in the browser: check what Vite **serves**
   (`curl localhost:5173/src/…`), not just the file on disk. Two dev servers running at once served a

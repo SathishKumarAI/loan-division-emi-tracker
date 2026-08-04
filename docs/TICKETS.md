@@ -190,3 +190,20 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
   (real: this loan capitalized interest through a 36-month moratorium), and the "Repaid to bank" KPI
   still means serviced-by-schedule rather than cash sent, which reads oddly beside the table's
   "Paid to bank" (₹25.73 L vs ₹1,99,330). Pre-existing wording, worth a rename.
+
+### T-023 — financial-year view + Section 80E interest table
+- 2026-08-04 DONE — `src/engine/fiscalYear.ts` groups the pooled schedule by Indian financial year
+  (1 Apr – 31 Mar) and separates **interest charged** from **interest paid**, per year and per
+  person. On this loan they differ by lakhs: FY2022-23 charged ₹3.89 L and ₹60,000 was paid, the
+  rest capitalized through the moratorium. 80E is claimed on interest *paid*, so reporting the
+  charged figure would overstate every claim. 8 tests (246 total).
+- 2026-08-04 UI — Reports gains "Year by year" (CSV export includes the per-person split, via
+  `exportFiscalYearCSV`) and "Section 80E — interest paid, by person". The 80E section states
+  plainly that the figures are computed here, not issued by the lender — file the bank's own
+  certificate and use this to check it or split a year between people. The capitalized column is
+  conditional on any year having capitalized.
+- 2026-08-04 ALSO — Dashboard KPI rename, closing the wording flagged under T-022: "Repaid to bank"
+  → **"Accounted for"** (it read ₹25.73 L beside a table saying ₹1,99,330 actually paid) and
+  "Interest paid" → **"Interest charged"**, caption "to date, paid or capitalized".
+- 2026-08-04 COVERS part of Tranche 5 — the year-on-year interest view and a current-view export.
+  Still open from that tranche: contribution-over-time, and export from other tabs.
