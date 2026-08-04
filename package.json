@@ -21,6 +21,7 @@
     "decimal.js": "^10.6.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
+    "marked": "^18.0.9",
     "pdfjs-dist": "^6.0.227",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

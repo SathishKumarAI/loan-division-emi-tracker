@@ -51,6 +51,7 @@ export const NAV: NavGroup[] = [
       { id: 'import', label: 'Import PDF' },
       { id: 'reports', label: 'Reports' },
       { id: 'history', label: 'History' },
+      { id: 'docs', label: 'The math' },
     ],
   },
 ]

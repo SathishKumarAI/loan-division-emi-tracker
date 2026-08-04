@@ -22,6 +22,7 @@ export type Tab =
   | 'import'
   | 'reports'
   | 'history'
+  | 'docs'
 
 export interface Toast {
   id: number

@@ -25,6 +25,7 @@ const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.R
 const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })))
 const Scenarios = lazy(() => import('./pages/Scenarios').then((m) => ({ default: m.Scenarios })))
 const History = lazy(() => import('./pages/History').then((m) => ({ default: m.History })))
+const Docs = lazy(() => import('./pages/Docs').then((m) => ({ default: m.Docs })))
 
 export default function App() {
   const tab = useUiStore((s) => s.tab)
@@ -131,6 +132,7 @@ export default function App() {
               {tab === 'import' && <Import />}
               {tab === 'reports' && <Reports />}
               {tab === 'history' && <History />}
+              {tab === 'docs' && <Docs />}
             </Suspense>
 
             <footer className="mt-12 border-t border-surface0 pt-5 text-xs text-overlay0">
