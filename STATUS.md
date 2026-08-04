@@ -4,19 +4,66 @@ Update this when you STOP working, not when you start.
 
 - **Last touched:** 2026-08-03
 - **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
-- **Where I stopped:** T-015/016/017 done — bring-up on the Windows box, a stale-dependent-state
-  audit across every page (allocation unit conversion + rescale, settlements dropped from backups,
-  payments routed to a removed person, self-reimbursement, dangling borrower ids in forms, ledger
-  filter by name), a per-person **to-date** table on the Dashboard off the pool engine, a filtered
-  total on the Division worksheet, and the standing lint errors + the dead rate-only PDF path.
-  Then T-019: a plain-English **Explain** tab (2nd in the nav) — `engine/explain.ts` + a waterfall
-  and a rate staircase in `components/storyCharts.tsx`, answering "why do we owe more than we
-  borrowed / where did the money go / where are we now" off the imported PDF data.
-  **219 tests pass**, `tsc -b` clean, eslint 0/0, build green.
-- **Next action:** Tranche 5 (data analyst) — period-over-period + YoY
-  interest, contribution-over-time, current-view export. Add to `src/engine/` (pure) then surface on
-  Division/Reports or a new view. (feature-doc T5.)
-- **Blocked on:** nothing.
+- **Where I stopped:** T-015/016/017/018/019 done, then T-020 (whole-app redesign, 4 commits).
+  Currently **parked at GATE 0 of T-021 (Compare tab)** — audit finished, four decisions outstanding.
+  **219 tests pass**, `tsc -b` clean, eslint 0/0, build green. 5 commits this session, nothing pushed.
+- **Next action:** answer the four GATE 0 questions in T-021 below, then build Stage 1.
+- **Blocked on:** GATE 0 decisions (user). Everything else is unblocked.
+
+## Pending — pick up here (2026-08-03)
+
+### 1. T-021 Compare tab — BLOCKED at GATE 0 (four decisions needed)
+
+Spec: a Compare tab costing an informally-quoted loan (e.g. ₹2 per ₹100 per month) against regulated
+alternatives. Staged 0–6 with a gate after each stage. **Stage 0 (audit) is done — no code written.**
+
+Standing rules from the brief (do not drift from these):
+- One engine. If the tracker and Compare disagree by a rupee, the refactor failed.
+- Audit before adding — grep first, never re-implement what exists.
+- Never present a nominal annual rate as the real cost.
+- Every rate figure in `data/` carries a verification date and renders it.
+- Factual framing. No "trap", no "predator", no scare copy.
+- Any figure that can't be sourced is `null` and renders "not confirmed". Never invent a number.
+
+Stage 0 findings: all money math already lives in `src/engine/` (219 tests); no `irr`/`npv`/`pmt`
+anywhere; no `Loan` type — the model is a singleton `MasterLoan` whose rate is a
+`rateTimeline: { effectiveDate, annualRatePct }[]` (a timeline, not a scalar), with
+`interestType: 'reducing' | 'flat'` + `phases[]` carrying structure; no router, no shadcn, no
+`src/components/ui/` directory — tabs are a `Tab` string union in `useUiStore` plus a conditional
+render in `App.tsx`, zero URL state; charts are Recharts; `formatINR` already exists (display only —
+there is no currency **input** with Indian digit grouping).
+
+**The four open questions:**
+1. **Engine location.** Spec says `src/domain/lending/`; CLAUDE.md says money math lives only in
+   `src/engine/`. Proposal: `src/engine/lending/`.
+2. **Stage 1 framing.** There is nothing scattered to extract. `reducing-balance` would *call* the
+   existing `amortize()`/`emi()` as its compatibility anchor, making Stage 1 additive (cashflow + IRR
+   + a product registry). Confirm — if so, GATE 1's regression snapshots are identical by
+   construction, and I'll still produce them.
+3. **"From a tracked loan".** One loan per dataset, so the loan picker has nothing to list.
+   Proposal: a single "Use my loan" prefill, rate taken as the one active at `asOf`. Alternative:
+   compare per-borrower slices.
+4. **URL state.** Stage 2 wants shareable state but forbids a second routing style, and no router
+   exists. Proposal: `history.replaceState` + `location.hash`, scoped to the Compare tab only.
+
+Also flagged: Stage 6's container-query check would flag the whole app (Tailwind breakpoints
+throughout) — out of scope unless you want it.
+Proposed attachment: new `compare` tab, labelled **Compare**, in the **"The money"** nav group,
+after `Closure`.
+
+### 2. Not requested, recorded only
+- **Pool-engine migration.** Dashboard / Schedule / Reports still run the OLD independent-sub-loan
+  engine, so their totals differ from Division / Settlement / Closure on this loan. Expected, not a
+  bug — but it is the largest remaining inconsistency in the app.
+- **Tranche 5 (data analyst)** — period-over-period + YoY interest, contribution-over-time,
+  current-view export. Pure code into `src/engine/`, then surface on Division/Reports.
+- **T-008…T-011** backlog, unchanged (cloud sync, penal charges, agreement PDF, PWA).
+
+### 3. Environment
+- Dev server on :5173 is **stopped** — `npm run dev` to bring it back.
+- If a change doesn't appear in the browser: check what Vite **serves**
+  (`curl localhost:5173/src/…`), not just the file on disk. Two dev servers running at once served a
+  stale module through a hard reload; kill all node processes and clear `node_modules/.vite`.
 
 ## Windows box notes (2026-08-03)
 

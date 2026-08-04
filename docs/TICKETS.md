@@ -106,3 +106,48 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
 - 2026-06-18 OPEN — T-009: Configurable penal-charge engine (separate non-capitalized charges, per RBI 2024 rules).
 - 2026-06-18 OPEN — T-010: Per-person legally-formatted share agreement PDF.
 - 2026-06-18 OPEN — T-011: PWA offline/installable (service worker + manifest).
+
+### T-020 — Whole-app redesign: real typography, figure treatment, grouped nav
+- 2026-08-03 OPENED — brief: redesign all 15 pages for better design and readability; layout
+  restructure allowed. Diagnosis in `docs/REDESIGN-PLAN.md`: the declared fonts were never loaded
+  (every page rendered in `system-ui`), there was no type scale, every block was the same card,
+  15 flat tabs in an overflowing row, money was set at body size and weight, and each table was
+  hand-rolled with its own padding.
+- 2026-08-03 DONE — commits `fb03daf` (foundation), `7964301` (batches 2–4), `98fe44e` (tables).
+  IBM Plex Sans + Plex Mono self-hosted via `@fontsource` (no CDN — the app is local-first);
+  type scale + figure classes in `index.css`; `components/layout.tsx` (`PageHeader` / `Section` /
+  `Figure` / `FigureRow` / `DataTable` / `Th` / `Num` / `Cell` / `Amount`); `lib/nav.ts` as the one
+  nav model, rendered by `components/Nav.tsx` as a grouped sidebar + mobile drawer and reused by the
+  command palette. All 15 pages converted off `Card` onto ruled `Section`s. The two interactive
+  tables (`ScheduleTable`, the Division worksheet) keep their own markup and take the treatment
+  directly, so every table matches cell for cell; `aria-sort` moved onto the `<th>`.
+- 2026-08-03 NOTE — `@fontsource-variable/ibm-plex-mono` does not exist; used the static
+  `@fontsource/ibm-plex-mono` 400/500/600.
+- 2026-08-03 NOTE — a change can be on disk and still not served: two `vite` processes were running
+  and one served a stale `ScheduleTable.tsx` through a hard reload with cache ignored. Verify with
+  `curl localhost:5173/src/…`, not by re-reading the file.
+
+### T-021 — "Compare" tab: informally-quoted loans vs regulated alternatives
+- 2026-08-03 OPENED — spec staged 0–6 with a gate after each stage. Compare the cost of an
+  informally-quoted loan (e.g. ₹2 per ₹100 per month) against regulated alternatives, on true cost
+  rather than nominal annual rate. Standing rules: one engine (tracker and Compare must not disagree
+  by a rupee); audit before adding; never present a nominal annual rate as the real cost; every rate
+  figure in `data/` carries a verification date and renders it; factual framing only; any figure that
+  can't be sourced is `null` and renders "not confirmed".
+- 2026-08-03 STAGE 0 DONE (audit only, no code, nothing installed) — all money math already lives in
+  `src/engine/`; no `irr`/`npv`/`pmt` anywhere; no `Loan` type (the model is a singleton `MasterLoan`
+  with `rateTimeline: { effectiveDate, annualRatePct }[]`, plus `interestType` and `phases[]`); no
+  router, no shadcn, no `src/components/ui/` directory — tabs are a `Tab` union in `useUiStore` and a
+  conditional render in `App.tsx`, with zero URL state; Recharts for charts; `formatINR` exists but
+  there is no currency *input* with Indian digit grouping.
+- 2026-08-03 BLOCKED AT GATE 0 — four decisions outstanding before Stage 1:
+  (1) engine location — spec says `src/domain/lending/`, CLAUDE.md says money math lives only in
+  `src/engine/`; proposed `src/engine/lending/`.
+  (2) Stage 1 framing — nothing scattered to extract, so `reducing-balance` would call the existing
+  `amortize()`/`emi()` as its anchor and Stage 1 becomes additive (cashflow + IRR + registry).
+  (3) "from a tracked loan" — one loan per dataset, so the picker has nothing to list; proposed a
+  single "Use my loan" prefill using the rate active at `asOf`.
+  (4) URL state — Stage 2 wants shareable state but forbids a second routing style and no router
+  exists; proposed `history.replaceState` + `location.hash` scoped to the Compare tab.
+  Also: Stage 6's container-query check would flag the whole Tailwind-breakpoint app.
+  Proposed attachment: `compare` tab in the "The money" nav group, after `Closure`.
