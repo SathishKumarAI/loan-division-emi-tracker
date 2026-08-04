@@ -172,3 +172,21 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
 - 2026-08-04 REMAINING on T-021 — stages 3-6 not built: no chart (the table carries the comparison),
   no per-borrower slice comparison, and `data/rates.ts` has no verified rates in it yet. Stage 6's
   container-query check still out of scope.
+
+### T-022 — one engine: Dashboard/Schedule/People/Payments/Reports move to the pool
+- 2026-08-04 DONE — the app ran two models at once and the Dashboard disagreed with itself: headline
+  outstanding ₹24.78 L against ₹37.90 L in the per-person table directly beneath it (that table was
+  already pooled). `src/engine/poolAsLoan.ts` projects a `PoolResult` into the `LoanResult` shape —
+  per-person schedules from each row's shares, consolidated = the pool, rollups cut at `asOf`,
+  blended rate = the rate in force. `useLoanResult` computes through it, so six consumers move
+  without editing any page. 7 tests (238 total), tsc clean, eslint 0/0, verified in the browser:
+  Schedule's lifetime interest now equals the Dashboard's, Reports' per-person figures equal
+  Division's.
+- 2026-08-04 NOT MIGRATED, deliberately — Scenarios stays on `computeLoan`: the pool engine has no
+  `resetStrategy`, so its TENURE-vs-EMI comparison would collapse into identical rows. `computeLoan`
+  itself stays too (it still models independent sub-loans and keeps its tests); nothing reads it for
+  this loan's headline numbers any more.
+- 2026-08-04 SURFACED, not caused — the Dashboard now shows the pool's negative-amortization warning
+  (real: this loan capitalized interest through a 36-month moratorium), and the "Repaid to bank" KPI
+  still means serviced-by-schedule rather than cash sent, which reads oddly beside the table's
+  "Paid to bank" (₹25.73 L vs ₹1,99,330). Pre-existing wording, worth a rename.

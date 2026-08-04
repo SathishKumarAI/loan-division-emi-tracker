@@ -4,10 +4,11 @@ Update this when you STOP working, not when you start.
 
 - **Last touched:** 2026-08-04
 - **Branch:** `feat/shared-pool-division` (NOT pushed, NOT merged to `main` — do not push until asked)
-- **Where I stopped:** T-015…T-020 done, then **T-021 Compare tab stages 0–2 built and committed**
-  (`595c103`). **231 tests pass**, `tsc -b` clean, eslint 0/0, build green. 6 commits on this branch,
-  nothing pushed.
-- **Next action:** either finish T-021 (see below) or move to the pool-engine migration / Tranche 5.
+- **Where I stopped:** T-015…T-020 done, then **T-021 Compare tab (stages 0–2, `595c103`)** and
+  **T-022 pool-engine migration (`8d328c5`)**. **238 tests pass**, `tsc -b` clean, eslint 0/0, build
+  green. 8 commits on this branch, nothing pushed.
+- **Next action:** Tranche 5 (period-over-period + YoY interest, contribution-over-time,
+  current-view export), or finish T-021 stages 3–6, or the "Repaid to bank" rename in §2.
 - **Blocked on:** nothing.
 - **Standing instruction (2026-08-04):** don't ask which option to take — take the recommendation,
   say so in one line, keep building. Gates in a staged spec are notes, not stops.
@@ -40,15 +41,26 @@ Standing rules from the brief (still apply if you continue this): one engine; au
 never present a nominal annual rate as the real cost; every `data/` rate carries a verification date;
 factual framing, no scare copy; unsourceable figures are `null`, never invented.
 
-### 2. Not requested, recorded only
-- **Pool-engine migration.** Dashboard / Schedule / Reports still run the OLD independent-sub-loan
-  engine, so their totals differ from Division / Settlement / Closure on this loan. Expected, not a
-  bug — but it is the largest remaining inconsistency in the app.
+### 2. T-022 pool-engine migration — DONE (2026-08-04)
+
+`src/engine/poolAsLoan.ts` projects a `PoolResult` into `LoanResult`; `useLoanResult` computes
+through it. Dashboard, Schedule, People, Payments, Reports and Milestones now show the same figures
+as Division / Settlement / Closure. **The two-models inconsistency is gone.**
+
+Left on the old engine on purpose: **Scenarios** (the pool has no `resetStrategy`, so its
+TENURE-vs-EMI comparison would collapse into identical rows) and `computeLoan` itself, which still
+models independent sub-loans and keeps its tests.
+
+Worth a small follow-up: the Dashboard's **"Repaid to bank" KPI means serviced-by-schedule, not cash
+sent** — it reads ₹25.73 L beside the table's "Paid to bank ₹1,99,330". Pre-existing wording, now
+more visible. A rename would fix it.
+
+### 3. Not requested, recorded only
 - **Tranche 5 (data analyst)** — period-over-period + YoY interest, contribution-over-time,
   current-view export. Pure code into `src/engine/`, then surface on Division/Reports.
 - **T-008…T-011** backlog, unchanged (cloud sync, penal charges, agreement PDF, PWA).
 
-### 3. Environment
+### 4. Environment
 - Dev server on :5173 is **stopped** — `npm run dev` to bring it back.
 - If a change doesn't appear in the browser: check what Vite **serves**
   (`curl localhost:5173/src/…`), not just the file on disk. Two dev servers running at once served a
@@ -65,8 +77,8 @@ factual framing, no scare copy; unsourceable figures are `null`, never invented.
 ## What's built (all on this branch, committed)
 
 Commits on top of `main`:
-0. `Compare tab` — `engine/lending/` (cashflow + IRR + quote costing) and the Compare page. See
-   the T-021 section above.
+0. `Compare tab` — `engine/lending/` (cashflow + IRR + quote costing) and the Compare page, then
+   `poolAsLoan.ts` + the `useLoanResult` switch. See the T-021 and T-022 sections above.
 1. `shared-pool division` — engine + Division/Ledger/Settlement tabs + full-loan PDF import.
 2. `early-closure economics` — Closure tab + table filtering/sorting.
 3. `feature analysis 200+` — `docs/FEATURE-ANALYSIS.md` (204 features, 5 lenses).
@@ -128,11 +140,11 @@ localStorage after a review step. `pdfParse.ts` fixed to de-rotate `/Rotate 90` 
   (including this one). Committed code/tests/docs use synthetic placeholders only.
 - Sweep staged files for PII before every commit.
 
-## Conventions (unchanged, from CLAUDE.md)
+## Conventions (from CLAUDE.md; one line superseded 2026-08-04)
 
 - Money math only in `src/engine/` (decimal.js, ROUND_HALF_UP). `docs/TICKETS.md` is append-only.
 - Negative amortization is blocked in `amortize.ts`; the pool engine allows it ONLY inside a `grace`
   phase with `capitalizeShortfall`. Don't weaken the guard.
-- Existing pages (Dashboard/Schedule/Reports) still use the OLD independent-sub-loan engine and will
-  show different numbers / a drift warning for this loan — that's expected, not a bug. Migrating them
-  to the pool engine is a possible later task, not yet requested.
+- ~~Existing pages (Dashboard/Schedule/Reports) still use the OLD independent-sub-loan engine~~ —
+  **superseded by T-022 (2026-08-04)**: they all compute through `poolAsLoanResult` now. Only
+  Scenarios still runs `computeLoan`, and on purpose (see §2).
