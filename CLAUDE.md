@@ -32,8 +32,10 @@ src/
                xlsx/jspdf) · pdfParse(+Core) · scenarios · milestones · api (backend client)
   components/  ui primitives · KpiCard · charts · ScheduleTable (table + mobile cards) ·
                Toasts · CommandPalette · Milestones
-  pages/       Dashboard · People · LoanSetup · Schedule · Payments · Scenarios ·
-               Import · Reports · History   (all lazy-loaded in App.tsx)
+  pages/       Dashboard · Story(Explain) · Schedule · Division · Insights · Scenarios ·
+               Closure · Compare · People · Ledger · Settlement · Payments ·
+               LoanSetup · Import · Reports · History · Docs(renders docs/math via marked)
+               (all lazy-loaded in App.tsx; nav model in lib/nav.ts feeds sidebar + ⌘K)
 backend/       FastAPI: db.py (SQLite datasets+findings) · pdf.py (PyMuPDF text+PNGs) ·
                ai.py (Claude CLI / Anthropic API) · main.py (routes)
 ```
@@ -44,7 +46,7 @@ decimal.js · SheetJS + jsPDF (lazy) · pdf.js · Vitest. Backend: FastAPI + PyM
 ## Run
 ```bash
 npm install && npm run dev      # http://localhost:5173
-npm test                        # 43 Vitest tests (engine + pdf parsers)
+npm test                        # 267 Vitest tests (engine + pdf parsers + doc examples)
 npm run build                   # tsc -b && vite build
 
 docker compose up -d --build    # web http://localhost:8090  + backend http://localhost:8000
@@ -67,7 +69,9 @@ docker compose up -d --build    # web http://localhost:8090  + backend http://lo
 ## Workflow / docs
 - **Tickets:** `docs/TICKETS.md` is **append-only** — never edit/delete lines; append dated status updates. T-001…T-014 done; T-008..T-011 backlog.
 - **Worklog:** run `/document` (or append) to `docs/WORKLOG.md` at task end.
-- **Design notes:** `docs/AI-AND-BACKEND.md` (backend/AI options), `docs/UI-UX-APPLIED.md` (UX checklist mapping), `src/engine/README.md` (formulas + how to validate vs a real bank schedule).
+- **The math:** `docs/math/` — seven docs covering every engine calculation (formula, why, worked
+  example, invariants). Numbers in them are asserted by `src/engine/docs.test.ts`; update both together.
+- **Design notes:** `docs/AI-AND-BACKEND.md` (backend/AI options), `docs/UI-UX-APPLIED.md` (UX checklist mapping), `src/engine/README.md` (module map + how to validate vs a real bank schedule).
 - Commit trailer: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
 - **Not deployed** — local Docker only, by request.
 

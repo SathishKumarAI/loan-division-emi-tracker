@@ -1,5 +1,64 @@
 # Worklog
 
+## 2026-08-04 (later still) — "The math" tab: the docs, inside the app (T-026)
+
+**Summary:** `docs/math/` was readable on disk only — which meant the screen where a surprising
+figure appears was the one place the explanation was missing. New tab **The math** under Setup &
+data renders the eight docs with `marked`.
+
+**Changes:**
+- `src/pages/Docs.tsx` (new) — doc rail + rendered pane. Cross-links between docs switch the pane
+  rather than leaving the app; `#section` links scroll (marked no longer emits heading ids, so the
+  page assigns them from the rendered headings).
+- `src/lib/mathDocs.ts` (new) — the docs as data, imported `?raw` at build time. Separate module
+  because a page that also exports data breaks fast refresh.
+- `src/index.css` — `.doc-prose`: app type scale, readable measure, tables that scroll inside
+  themselves so the page never scrolls sideways.
+- Wiring: `useUiStore` `Tab`, `App.tsx` lazy route, `lib/nav.ts`. The ⌘K palette needed nothing — it
+  builds from `NAV`.
+- `src/pages/Docs.test.tsx` (new, 4 cases, 271 total). Dep: `marked` 18.x. Docs chunk 97.8 kB
+  (34.3 kB gzip), lazy.
+
+**What the link test caught:** `docs/math/README.md` linked to `CLAUDE.md`, which the page cannot
+open — in the app that link would have navigated out of the SPA. Rewritten as prose. The test now
+asserts every doc links only to docs the page can open.
+
+**Not verified in a browser** — the Chrome extension was not connected and the devtools profile was
+locked by a running instance, so this rests on the build and jsdom render tests. Worth a look at
+`http://localhost:5173` before trusting the styling.
+
+## 2026-08-04 (later) — the math, written out (T-025)
+
+**Summary:** `docs/math/` — seven docs covering every calculation the engine performs: the formula,
+why that formula and not another, a worked example with real output, and the invariant it must
+satisfy. Reference material, in the house style (lead with the point, tables over prose, show the
+why), so a surprising figure on screen can be traced to the arithmetic that produced it.
+
+**Structure:** README (conventions, notation, reading order) · 01 foundations · 02 EMI and the
+schedule · 03 dividing the loan · 04 who owes whom · 05 closure and scenarios · 06 cost and
+reporting · 07 invariants and validation.
+
+**Changes:**
+- `docs/math/*.md` (new, 8 files) — every engine module documented with file:line pointers into the
+  source, so the doc and the code stay findable from each other.
+- `src/engine/docs.test.ts` (new) — asserts every worked number quoted in the docs. 15 cases, 267
+  total. The docs are now a tested artefact rather than prose that decays.
+- `src/engine/README.md` — file table extended to the ten modules added since it was written
+  (pool, poolAsLoan, settlement, contribution, closure, counterfactual, fiscalYear, explain,
+  lending/), and pointed at `docs/math/`.
+- `CLAUDE.md` — docs pointer added; the stale "43 tests" corrected to 267.
+
+**Things the writing surfaced:**
+- The pooled model is **scale-invariant**: interest and the scheduled payment are divided on the
+  same weights, so one person's balance change cannot leak onto another's. Verified — Asha prepaying
+  ₹50,000 cuts her interest by ₹1,893.67 and leaves Bala's identical to the paisa. That is the
+  fairness property the model was chosen for, and it was never written down.
+- The pooled engine **re-solves the installment each period** rather than fixing the EMI like
+  `amortize()` does, so a prepayment shows up as a lower installment, not an earlier finish. Worth
+  knowing before comparing the two models' output.
+- The invariant tolerances (exact / ₹0.01 / ₹1-per-person / ₹1) are not arbitrary and now say why
+  each is what it is — construction vs comparison vs human-facing threshold.
+
 ## 2026-08-03 (later) — "Explain" tab: the loan in plain English (T-019)
 
 **Summary:** A layman's view of the loan — what happened to it, why it costs what it does, and where

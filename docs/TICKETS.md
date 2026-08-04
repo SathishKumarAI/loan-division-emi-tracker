@@ -223,3 +223,43 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
   half: what money each person *actually sent*. Both kept; doc comments now say which answers which.
 - 2026-08-04 TRANCHE 5 CLOSED — period-over-period + YoY interest and current-view export shipped in
   T-023, contribution-over-time here.
+
+### T-025 — write out the math behind every calculation
+- 2026-08-04 DONE — `docs/math/` (7 docs, Anthropic house style: lead with the point, tables over
+  prose, show the why). README (conventions + notation + reading order) · 01 foundations
+  (decimal/rounding discipline, dates, 30U/360, rate conversion) · 02 EMI and the schedule (formula,
+  `nper`, residual last row, the three reset strategies, prepayments, flat) · 03 dividing the loan
+  (allocation, pooled period, largest-remainder `distribute`, stretch-by-stretch accrual, phases and
+  capitalization, sub-loan model, projection) · 04 settlement (fair share from the real pot, minimal
+  transfers, float over time) · 05 closure and scenarios (payoff economics, Shapley attribution,
+  rate shocks) · 06 cost and reporting (IRR true cost, FY/80E, plain-language bridge, bank-PDF
+  import) · 07 invariants (11 invariants with their tolerances *and why each differs*, the
+  bank-schedule validation recipe with a debugging order, suite→coverage map).
+- 2026-08-04 EXAMPLES ARE TESTED — every worked number in the docs is real engine output and is
+  asserted in `src/engine/docs.test.ts` (15 cases, 267 total), so a doc cannot quietly go stale.
+  Notable ones now pinned: ₹2-per-₹100-per-month is a "24%" quote that costs **46.6%** in
+  bank terms; keeping the EMI through an 8.5%→9.5% reset costs ₹34,241 more and eight extra months;
+  a pooled prepayment lowers **only** the prepayer's interest (scale-invariance of the proportional
+  split), which the doc explains rather than just asserting.
+- 2026-08-04 ALSO — `src/engine/README.md` file table extended to the ten modules added since it was
+  written and pointed at `docs/math/`; stale "43 tests" corrected in `CLAUDE.md` and the engine README.
+
+### T-026 — read the math inside the app ("The math" tab)
+- 2026-08-04 DONE — `src/pages/Docs.tsx` renders `docs/math/` with `marked` (new dep, 18.x). Left
+  rail of the eight docs, right pane the rendered doc; links between docs switch the pane instead of
+  leaving the app, `#section` links scroll (marked no longer emits heading ids, so the page assigns
+  them from the rendered headings). Registered in `useUiStore`'s `Tab`, `App.tsx` (lazy), and
+  `lib/nav.ts` under **Setup & data** — the ⌘K palette picks it up from `NAV` with no second list.
+- 2026-08-04 WHY `?raw` — the markdown is bundled at build time, so there is one copy of each doc and
+  it is the copy `src/engine/docs.test.ts` asserts. It also keeps the `dangerouslySetInnerHTML` safe
+  by construction: no user input, no runtime fetch, nothing between the file and the page.
+- 2026-08-04 `MATH_DOCS` moved to `src/lib/mathDocs.ts` — a page that also exports data breaks fast
+  refresh (same reason `storyColors.ts` exists). `.doc-prose` styles in `index.css`; wide tables
+  scroll inside themselves so the page never scrolls sideways.
+- 2026-08-04 TESTS — `src/pages/Docs.test.tsx` (4 cases, 271 total): renders, switches doc, markdown
+  becomes real HTML, and **every cross-link between the docs resolves to a doc the page can open**.
+  That last one caught a real dead link — `docs/math/README.md` pointed at `CLAUDE.md`, which the
+  page cannot open, so the link would have navigated out of the app. Rewritten as prose.
+- 2026-08-04 COST — Docs chunk 97.8 kB (34.3 kB gzip), lazy, downloaded only when the tab is opened.
+- 2026-08-04 NOT VERIFIED IN A BROWSER — the Chrome extension was not connected and the devtools
+  profile was locked, so this was verified by build + jsdom render tests, not by looking at it.
