@@ -52,6 +52,12 @@ export interface Borrower {
    * exact rupee amount, a percentage, or a number of shares.
    */
   allocation: number
+  /**
+   * This allocation is a fact the user entered, not a derived number.
+   * Rebalancing leaves locked rows exactly as they are and moves the others
+   * instead, so typing a share never gets silently overwritten by a rescale.
+   */
+  locked?: boolean
   /** Optional per-person disbursement date; falls back to the master start. */
   startDate?: string
   /** Optional per-person tenure override (months). */

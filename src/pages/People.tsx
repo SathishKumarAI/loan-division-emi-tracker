@@ -4,7 +4,7 @@ import { useUiStore } from '../store/useUiStore'
 import { useLoanResult } from '../lib/useLoanResult'
 import { Button, Input, Field, Banner, Tag, EmptyState } from '../components/ui'
 import { PageHeader, Section } from '../components/layout'
-import { formatINR } from '../engine'
+import { formatINR, balanceAllocations } from '../engine'
 import { formatPct } from '../lib/format'
 
 export function People() {
@@ -16,11 +16,37 @@ export function People() {
     removeBorrower,
     restoreBorrower,
     setAllocationMode,
-    rescaleAllocations,
+    balanceUnlocked,
+    toggleBorrowerLock,
   } = useLoanStore()
   const toast = useUiStore((s) => s.toast)
   const result = useLoanResult()
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+
+  // Asked before the click so the button can say what it will do, and refuse
+  // out loud instead of doing nothing.
+  const balance = balanceAllocations(
+    borrowers,
+    loan.principal,
+    loan.allocationMode,
+    loan.roundTo,
+  )
+  const lockedCount = borrowers.filter((b) => b.locked).length
+
+  const applyBalance = () => {
+    const before = borrowers.map((b) => ({ ...b }))
+    balanceUnlocked()
+    toast(
+      `Spread ${formatINR(balance.residue)} across ${balance.unlockedCount} unlocked ${
+        balance.unlockedCount === 1 ? 'person' : 'people'
+      }`,
+      'success',
+      {
+        label: 'Undo',
+        run: () => before.forEach((b) => updateBorrower(b.id, { allocation: b.allocation })),
+      },
+    )
+  }
 
   const deletePerson = (id: string) => {
     const index = borrowers.findIndex((b) => b.id === id)
@@ -76,10 +102,14 @@ export function People() {
                 {result.allocation.gap > 0
                   ? `Under-allocated by ${formatINR(result.allocation.gap)} — the people don't cover the full principal.`
                   : `Over-allocated by ${formatINR(Math.abs(result.allocation.gap))} — the shares exceed the principal.`}
+                {balance.reason === 'all-locked' &&
+                  ' Every row is locked, so there is nothing left to adjust — unlock one.'}
+                {balance.reason === 'locked-exceeds-total' &&
+                  ' The locked rows alone are over budget — retype or unlock one of them.'}
               </span>
-              {loan.allocationMode === 'amount' && (
-                <Button variant="outline" onClick={rescaleAllocations}>
-                  Rescale to {formatINR(loan.principal)}
+              {balance.ok && (
+                <Button variant="outline" onClick={applyBalance}>
+                  Balance {formatINR(balance.residue)} across {balance.unlockedCount} unlocked
                 </Button>
               )}
             </div>
@@ -87,8 +117,14 @@ export function People() {
         ) : (
           <Banner kind="success">
             Allocations reconcile exactly to {formatINR(loan.principal)}.
+            {lockedCount > 0 && ` ${lockedCount} locked and held exactly as entered.`}
           </Banner>
         )}
+        <p className="mt-3 text-xs text-overlay0">
+          Type a share and it locks itself — that figure is then treated as a fact and never moves.
+          Everything you leave unlocked absorbs the difference, keeping the split tied to{' '}
+          {loan.allocationMode === 'percent' ? '100%' : formatINR(loan.principal)}.
+        </p>
       </Section>
 
       {borrowers.length === 0 ? (
@@ -134,15 +170,35 @@ export function People() {
                 <div className="grid grid-cols-2 gap-3 p-4">
                   <Field
                     label={`Allocation (${allocUnit})`}
+                    hint={b.locked ? 'Locked — held exactly as entered' : 'Absorbs the difference'}
                     error={b.allocation < 0 ? 'Cannot be negative' : undefined}
                   >
-                    <Input
-                      type="number"
-                      value={b.allocation}
-                      min={0}
-                      inputMode="decimal"
-                      onChange={(e) => updateBorrower(b.id, { allocation: Number(e.target.value) })}
-                    />
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        value={b.allocation}
+                        min={0}
+                        inputMode="decimal"
+                        // Typing a figure means you meant it, so it locks itself.
+                        // Nothing else may overwrite it until you unlock.
+                        onChange={(e) =>
+                          updateBorrower(b.id, { allocation: Number(e.target.value), locked: true })
+                        }
+                      />
+                      <Button
+                        variant={b.locked ? 'primary' : 'ghost'}
+                        onClick={() => toggleBorrowerLock(b.id)}
+                        aria-label={b.locked ? `Unlock ${b.name}'s share` : `Lock ${b.name}'s share`}
+                        aria-pressed={!!b.locked}
+                        title={
+                          b.locked
+                            ? 'Locked: rebalancing will not touch this'
+                            : 'Unlocked: this absorbs the difference'
+                        }
+                      >
+                        {b.locked ? '🔒' : '🔓'}
+                      </Button>
+                    </div>
                   </Field>
                   <Field label="Tenure override (months)" hint="blank = master tenure">
                     <Input

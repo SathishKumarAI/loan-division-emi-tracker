@@ -5,13 +5,14 @@
  */
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { convertAllocations, rescaleAmounts } from '../engine'
+import { convertAllocations, balanceAllocations } from '../engine'
 import type {
   MasterLoan,
   Borrower,
   Payment,
   RateChange,
   Settlement,
+  LoanPhase,
   AllocationMode,
   InterestType,
   DayCount,
@@ -65,8 +66,14 @@ export interface LoanStore extends PersistedState {
   // loan setup
   setLoanField: <K extends keyof MasterLoan>(k: K, v: MasterLoan[K]) => void
   setAllocationMode: (m: AllocationMode) => void
-  /** Scale rupee allocations proportionally back onto the master principal. */
-  rescaleAllocations: () => void
+  /**
+   * Make the allocations sum to the control total again by moving only the
+   * unlocked rows. With nothing locked this is a proportional rescale; with
+   * rows locked it is the repair that does not overwrite what was typed.
+   */
+  balanceUnlocked: () => void
+  /** Pin or release one person's allocation. */
+  toggleBorrowerLock: (id: string) => void
   setInterestType: (t: InterestType) => void
   setDayCount: (d: DayCount) => void
   setResetStrategy: (s: ResetStrategy) => void
@@ -75,6 +82,10 @@ export interface LoanStore extends PersistedState {
   updateRateChange: (id: string, patch: Partial<RateChange>) => void
   removeRateChange: (id: string) => void
   replaceRateTimeline: (rows: RateChange[]) => void
+  // repayment phases (moratorium / full EMI)
+  addPhase: (p?: Partial<LoanPhase>) => void
+  updatePhase: (id: string, patch: Partial<LoanPhase>) => void
+  removePhase: (id: string) => void
   // borrowers
   addBorrower: (b?: Partial<Borrower>) => void
   updateBorrower: (id: string, patch: Partial<Borrower>) => void
@@ -139,11 +150,23 @@ export const useLoanStore = create<LoanStore>()(
             borrowers: s.borrowers.map((b, i) => ({ ...b, allocation: values[i] })),
           }
         }),
-      rescaleAllocations: () =>
+      balanceUnlocked: () =>
         set((s) => {
-          const values = rescaleAmounts(s.borrowers, s.loan.principal)
-          return { borrowers: s.borrowers.map((b, i) => ({ ...b, allocation: values[i] })) }
+          const r = balanceAllocations(
+            s.borrowers,
+            s.loan.principal,
+            s.loan.allocationMode,
+            s.loan.roundTo,
+          )
+          // A refusal (all locked / locked over budget / shares mode) leaves the
+          // data alone; the page reads the same result to explain why.
+          if (!r.ok) return {}
+          return { borrowers: s.borrowers.map((b, i) => ({ ...b, allocation: r.values[i] })) }
         }),
+      toggleBorrowerLock: (id) =>
+        set((s) => ({
+          borrowers: s.borrowers.map((b) => (b.id === id ? { ...b, locked: !b.locked } : b)),
+        })),
       setInterestType: (t) => set((s) => ({ loan: { ...s.loan, interestType: t } })),
       setDayCount: (d) => set((s) => ({ loan: { ...s.loan, dayCount: d } })),
       setResetStrategy: (st) => set((s) => ({ loan: { ...s.loan, resetStrategy: st } })),
@@ -178,6 +201,39 @@ export const useLoanStore = create<LoanStore>()(
         })),
       replaceRateTimeline: (rows) =>
         set((s) => ({ loan: { ...s.loan, rateTimeline: rows } })),
+
+      // Phases are kept sorted by date because the pool engine reads them in
+      // order to decide which regime a period falls under.
+      addPhase: (p) =>
+        set((s) => ({
+          loan: {
+            ...s.loan,
+            phases: [
+              ...(s.loan.phases ?? []),
+              {
+                id: uid('ph'),
+                kind: p?.kind ?? 'emi',
+                startDate: p?.startDate ?? s.loan.startDate,
+                fixedPayment: p?.fixedPayment ?? null,
+                capitalizeShortfall: p?.capitalizeShortfall ?? p?.kind === 'grace',
+                note: p?.note,
+              },
+            ].sort((a, b) => (a.startDate < b.startDate ? -1 : 1)),
+          },
+        })),
+      updatePhase: (id, patch) =>
+        set((s) => ({
+          loan: {
+            ...s.loan,
+            phases: (s.loan.phases ?? [])
+              .map((p) => (p.id === id ? { ...p, ...patch } : p))
+              .sort((a, b) => (a.startDate < b.startDate ? -1 : 1)),
+          },
+        })),
+      removePhase: (id) =>
+        set((s) => ({
+          loan: { ...s.loan, phases: (s.loan.phases ?? []).filter((p) => p.id !== id) },
+        })),
 
       addBorrower: (b) =>
         set((s) => ({

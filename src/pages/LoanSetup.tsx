@@ -1,12 +1,14 @@
 import { useLoanStore } from '../store/useLoanStore'
 import { Button, Input, Select, Field, Banner } from '../components/ui'
 import { PageHeader, Section } from '../components/layout'
-import { formatINR } from '../engine'
+import { formatINR, balanceAllocations, controlTotal } from '../engine'
 import { formatDate } from '../lib/format'
 
 export function LoanSetup() {
   const {
     loan,
+    borrowers,
+    balanceUnlocked,
     setLoanField,
     setInterestType,
     setDayCount,
@@ -14,7 +16,18 @@ export function LoanSetup() {
     addRateChange,
     updateRateChange,
     removeRateChange,
+    addPhase,
+    updatePhase,
+    removePhase,
   } = useLoanStore()
+  const phases = loan.phases ?? []
+
+  // Changing the principal here silently strands the split set up on People.
+  // Say so at the point of breakage, and offer the same repair.
+  const target = controlTotal(loan.principal, loan.allocationMode)
+  const allocated = borrowers.reduce((a, b) => a + b.allocation, 0)
+  const gap = target === null ? 0 : Math.round((target - allocated) * 100) / 100
+  const balance = balanceAllocations(borrowers, loan.principal, loan.allocationMode, loan.roundTo)
 
   return (
     <div className="space-y-5">
@@ -54,7 +67,55 @@ export function LoanSetup() {
               onChange={(e) => setLoanField('tenureMonths', Number(e.target.value))}
             />
           </Field>
+          <Field
+            label="Posting rounding"
+            hint="rupee = match a bank statement"
+          >
+            <Select
+              value={loan.roundTo ?? 'paise'}
+              onChange={(e) => setLoanField('roundTo', e.target.value as 'paise' | 'rupee')}
+            >
+              <option value="paise">Paise (2 dp)</option>
+              <option value="rupee">Whole rupees</option>
+            </Select>
+          </Field>
+          <Field
+            label="Broken-period interest (₹)"
+            hint="stub between disbursement and the first due date"
+          >
+            <Input
+              type="number"
+              value={loan.brokenPeriodInterest ?? ''}
+              min={0}
+              inputMode="decimal"
+              placeholder="0"
+              onChange={(e) =>
+                setLoanField(
+                  'brokenPeriodInterest',
+                  e.target.value ? Number(e.target.value) : undefined,
+                )
+              }
+            />
+          </Field>
         </div>
+        {gap !== 0 && (
+          <div className="mt-4">
+            <Banner kind="warning">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  The {borrowers.length} people no longer add up to this —{' '}
+                  {gap > 0 ? 'short by' : 'over by'} {formatINR(Math.abs(gap))}. Their schedules are
+                  computed from the split, so they are wrong until it ties.
+                </span>
+                {balance.ok && (
+                  <Button variant="outline" onClick={balanceUnlocked}>
+                    Balance {formatINR(balance.residue)} across {balance.unlockedCount} unlocked
+                  </Button>
+                )}
+              </div>
+            </Banner>
+          </div>
+        )}
       </Section>
 
       <Section boxed title="Conventions" hint="How interest is computed and what happens on a rate reset">
@@ -92,6 +153,104 @@ export function LoanSetup() {
             <Banner kind="info">
               Flat interest charges interest on the original principal for the whole term and ignores
               later rate changes (only the start rate is used).
+            </Banner>
+          </div>
+        )}
+      </Section>
+
+      <Section
+        boxed
+        title="Repayment phases"
+        hint="A moratorium where only a token amount is paid, then full EMI. Leave empty for one EMI regime throughout."
+        actions={
+          <div className="flex gap-1">
+            <Button variant="outline" onClick={() => addPhase({ kind: 'grace' })}>
+              + Grace
+            </Button>
+            <Button variant="primary" onClick={() => addPhase({ kind: 'emi' })}>
+              + EMI
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-2">
+          <div className="grid grid-cols-12 gap-2 px-1 text-xs uppercase tracking-wide text-subtext0">
+            <span className="col-span-2">Kind</span>
+            <span className="col-span-3">Starts</span>
+            <span className="col-span-2">Fixed payment ₹</span>
+            <span className="col-span-2">Capitalize</span>
+            <span className="col-span-2">Note</span>
+            <span className="col-span-1" />
+          </div>
+          {phases.map((p) => (
+            <div key={p.id} className="grid grid-cols-12 items-center gap-2">
+              <Select
+                className="col-span-2"
+                aria-label="Phase kind"
+                value={p.kind}
+                onChange={(e) =>
+                  updatePhase(p.id, { kind: e.target.value as 'grace' | 'emi' })
+                }
+              >
+                <option value="grace">Grace</option>
+                <option value="emi">EMI</option>
+              </Select>
+              <Input
+                className="col-span-3"
+                type="date"
+                aria-label="Phase start date"
+                value={p.startDate}
+                onChange={(e) => updatePhase(p.id, { startDate: e.target.value })}
+              />
+              <Input
+                className="col-span-2"
+                type="number"
+                inputMode="decimal"
+                aria-label="Fixed payment"
+                placeholder={p.kind === 'emi' ? 'solve' : '0'}
+                value={p.fixedPayment ?? ''}
+                onChange={(e) =>
+                  updatePhase(p.id, {
+                    fixedPayment: e.target.value ? Number(e.target.value) : null,
+                  })
+                }
+              />
+              <label className="col-span-2 flex items-center gap-2 text-sm text-subtext0">
+                <input
+                  type="checkbox"
+                  aria-label="Capitalize shortfall"
+                  checked={p.capitalizeShortfall}
+                  disabled={p.kind === 'emi'}
+                  onChange={(e) => updatePhase(p.id, { capitalizeShortfall: e.target.checked })}
+                />
+                shortfall
+              </label>
+              <Input
+                className="col-span-2"
+                aria-label="Phase note"
+                value={p.note ?? ''}
+                placeholder="e.g. moratorium"
+                onChange={(e) => updatePhase(p.id, { note: e.target.value })}
+              />
+              <div className="col-span-1 flex justify-end">
+                <Button variant="danger" onClick={() => removePhase(p.id)} aria-label="Remove phase">
+                  ✕
+                </Button>
+              </div>
+            </div>
+          ))}
+          {phases.length === 0 && (
+            <p className="py-4 text-center text-sm text-subtext0">
+              No phases — the loan runs on a single EMI regime for the whole tenure.
+            </p>
+          )}
+        </div>
+        {phases.some((p) => p.kind === 'grace' && p.capitalizeShortfall) && (
+          <div className="mt-4">
+            <Banner kind="warning">
+              A grace phase that capitalizes its shortfall is deliberate negative amortization — the
+              balance grows while you pay. It is allowed only inside a phase; the plain schedule
+              still refuses it.
             </Banner>
           </div>
         )}
