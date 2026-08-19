@@ -358,3 +358,41 @@ import, and a 204-feature backlog. All on branch `feat/shared-pool-division`; no
 - [ ] Code-split export libs (jsPDF/xlsx/pdfjs) to trim the 1.4MB main chunk
 - [ ] Add `id`/`name` to form inputs to clear the Chrome autofill best-practice notice
 - [ ] Wire recorded payments into the as-of rollups (currently projection-based)
+
+## 2026-08-19 10:15 — Manual allocation entry that the repair does not overwrite
+
+**Summary:** Entering a person's share by hand broke the allocation invariant, and the only repair
+on offer overwrote the number you had just typed. Added per-person allocation locks with a
+residue-spreading rebalance, then fixed two defects found reviewing that first cut. Also opened up
+the loan fields that existed in the model but had no UI. 289 tests green, verified in a browser.
+
+**Changes:**
+- `src/engine/rebalance.ts` (new) — `balanceAllocations()` / `controlTotal()`. Locked rows are held
+  exactly; the residue is spread across unlocked rows by largest remainder via `distribute()` from
+  `pool.ts`. Separate file because `pool.ts` imports `allocation.ts` — putting it there would close
+  an import cycle.
+- `src/engine/types.ts` — `locked?: boolean` on `Borrower`.
+- `src/store/useLoanStore.ts` — `balanceUnlocked()` + `toggleBorrowerLock()` replace
+  `rescaleAllocations()`; `addPhase` / `updatePhase` / `removePhase`, kept in date order.
+- `src/pages/People.tsx` — lock toggle per person, auto-lock on typing, banner button that names the
+  residue and the number of unlocked rows, undo from the toast.
+- `src/pages/LoanSetup.tsx` — repayment-phase editor (grace/EMI, fixed payment, capitalize
+  shortfall), `roundTo`, `brokenPeriodInterest`, and an allocation-gap warning at the point of
+  breakage.
+- `src/engine/rebalance.test.ts` (14 cases) + 4 store cases.
+
+**Decisions:**
+- The repair, not the edit, was the bug — a proportional rescale cannot tell a fact from a filler.
+- Typing auto-locks; no mutation on keystroke. Rebalancing mid-typing fights the typist.
+- Refuse loudly rather than half-do it: all-locked, locked-over-budget and `shares` mode each write
+  nothing and say why. A negative share is never produced.
+- `rescaleAllocations` deleted rather than kept beside the new action — with nothing locked the two
+  are identical, and two buttons meaning nearly the same thing is how a UI starts lying.
+- Rounding follows `loan.roundTo`: whole rupees for a rupee-posting loan, paise for percentages.
+- Test fixtures are synthetic. Real loan documents stay in gitignored `docs/ref_files/` — the repo
+  is public.
+
+**Follow-ups:**
+- [ ] Switching amount ↔ percent rewrites locked numbers (proportion survives, digits change) —
+      relabel rather than add machinery.
+- [ ] `src/App.tsx:76` hardcodes "One loan, three people" in the header regardless of the count.

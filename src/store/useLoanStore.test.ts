@@ -31,15 +31,68 @@ describe('useLoanStore', () => {
     })
   })
 
-  describe('rescaleAllocations', () => {
+  describe('balanceUnlocked', () => {
     it('puts stale amounts back onto a principal that moved underneath them', () => {
       const imported = 2468135 // e.g. a bank schedule was imported
       s().setAllocationMode('amount')
       s().setLoanField('principal', imported)
       expect(s().borrowers.reduce((a, b) => a + b.allocation, 0)).not.toBe(imported)
-      s().rescaleAllocations()
+      s().balanceUnlocked()
       expect(s().borrowers.reduce((a, b) => a + b.allocation, 0)).toBe(imported)
       expect(s().borrowers[0].allocation / imported).toBeCloseTo(0.5, 6)
+    })
+
+    it('never overwrites a locked share — the rest absorb the difference', () => {
+      s().setAllocationMode('amount')
+      const [asha, bala, chitra] = s().borrowers
+      s().updateBorrower(asha.id, { allocation: 2000000, locked: true })
+      s().balanceUnlocked()
+
+      const after = s().borrowers
+      expect(after.find((b) => b.id === asha.id)!.allocation).toBe(2000000)
+      expect(after.reduce((a, b) => a + b.allocation, 0)).toBe(s().loan.principal)
+      // The two unlocked rows kept their 30:20 proportion to each other.
+      const [, b2, b3] = after
+      expect(b2.id).toBe(bala.id)
+      expect(b3.id).toBe(chitra.id)
+      expect(b2.allocation / b3.allocation).toBeCloseTo(1.5, 6)
+    })
+
+    it('leaves the data alone when every row is locked', () => {
+      s().setAllocationMode('amount')
+      s().borrowers.forEach((b) => s().updateBorrower(b.id, { locked: true }))
+      const before = s().borrowers.map((b) => b.allocation)
+      s().setLoanField('principal', 9999999)
+      s().balanceUnlocked()
+      expect(s().borrowers.map((b) => b.allocation)).toEqual(before)
+    })
+  })
+
+  describe('toggleBorrowerLock', () => {
+    it('pins and releases one person without touching the others', () => {
+      const [asha, bala] = s().borrowers
+      s().toggleBorrowerLock(asha.id)
+      expect(s().borrowers.find((b) => b.id === asha.id)!.locked).toBe(true)
+      expect(s().borrowers.find((b) => b.id === bala.id)!.locked).toBeFalsy()
+      s().toggleBorrowerLock(asha.id)
+      expect(s().borrowers.find((b) => b.id === asha.id)!.locked).toBe(false)
+    })
+  })
+
+  describe('phases', () => {
+    it('adds, edits and removes a grace phase, keeping them in date order', () => {
+      s().addPhase({ kind: 'emi', startDate: '2027-04-10', fixedPayment: 42500 })
+      s().addPhase({ kind: 'grace', startDate: '2024-04-10', fixedPayment: 5000 })
+      expect(s().loan.phases!.map((p) => p.kind)).toEqual(['grace', 'emi'])
+      // A grace phase defaults to capitalizing what the token payment misses.
+      expect(s().loan.phases![0].capitalizeShortfall).toBe(true)
+
+      const graceId = s().loan.phases![0].id
+      s().updatePhase(graceId, { fixedPayment: 7500 })
+      expect(s().loan.phases![0].fixedPayment).toBe(7500)
+
+      s().removePhase(graceId)
+      expect(s().loan.phases!.map((p) => p.kind)).toEqual(['emi'])
     })
   })
 

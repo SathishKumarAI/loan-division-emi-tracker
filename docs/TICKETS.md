@@ -263,3 +263,43 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
 - 2026-08-04 COST — Docs chunk 97.8 kB (34.3 kB gzip), lazy, downloaded only when the tab is opened.
 - 2026-08-04 NOT VERIFIED IN A BROWSER — the Chrome extension was not connected and the devtools
   profile was locked, so this was verified by build + jsdom render tests, not by looking at it.
+
+### T-027 — manual allocation entry that survives the repair (locks + phase editor)
+- 2026-08-19 WHY — the repair was the bug. Typing one person's share breaks
+  `sum(allocations) = principal`, which is fine; the only fix on offer was "Rescale to ₹X", and it
+  scaled **every** row proportionally, including the figure just typed. Enter a share, click the
+  one button that clears the warning, and your own number is gone.
+- 2026-08-19 DONE — `locked?: boolean` on `Borrower` (one optional field, every saved dataset still
+  imports). Typing an allocation auto-locks it: you typed it, you meant it. `balanceAllocations`
+  (new `src/engine/rebalance.ts`) holds locked rows exactly and spreads the residue across the
+  unlocked ones by largest remainder, reusing `distribute()` from `pool.ts` so the parts sum exactly.
+- 2026-08-19 WHY A NEW FILE — `pool.ts` already imports `allocation.ts`, so putting this in
+  `allocation.ts` would have closed an import cycle.
+- 2026-08-19 REFUSES RATHER THAN GUESSES — every row locked, locked rows over budget, or `shares`
+  mode (a pure weight mode with no control total): the banner says which, and **nothing is written**.
+  A negative share is never produced.
+- 2026-08-19 NO MUTATION ON KEYSTROKE — rebalancing while you type fights the typist and makes the
+  field jump. The repair is one explicit action, and it is undoable from the toast.
+- 2026-08-19 `rescaleAllocations` DELETED, not kept alongside — with nothing locked, balancing does
+  exactly what rescaling did. Two buttons meaning almost the same thing is how a UI starts lying.
+- 2026-08-19 ROUNDING FIX (found reviewing the first cut) — balancing always split to paise, so a
+  loan with `roundTo: 'rupee'` got shares ending in paise and could not tie against the statement it
+  was being reconciled to. `balanceAllocations` now takes `roundTo`; percentages stay at two places
+  because a ratio is not money.
+- 2026-08-19 WARN WHERE IT BREAKS (also from review) — changing the principal on **Loan setup**
+  stranded the split configured on **People**, a different page, with no signal, while every
+  person's schedule silently went wrong. Loan setup now shows the gap and offers the same repair.
+- 2026-08-19 ALSO — Loan setup gained editors for `phases` (grace/EMI, fixed payment,
+  capitalize-shortfall, auto-sorted by date), `roundTo` and `brokenPeriodInterest`. All three were
+  in the model and reachable only by hand-editing storage; a loan with a moratorium could not be
+  entered through the UI at all. A capitalizing grace phase warns that it is deliberate negative
+  amortization.
+- 2026-08-19 TESTS — `src/engine/rebalance.test.ts` (14) + 4 store cases, 289 total. Covered: locked
+  value survives, unlocked keep their proportions, even split when all unlocked are zero, exact sum
+  on 100÷3, whole-rupee posting, percent keeps paise, and each of the three refusals writing nothing.
+- 2026-08-19 VERIFIED IN A BROWSER — typed a share, watched it lock, clicked Balance, and read the
+  result back out of localStorage: the typed figure unchanged, every share a whole rupee, total
+  equal to the principal. Fixtures are synthetic; the real loan stays in gitignored `docs/ref_files/`.
+- 2026-08-19 KNOWN, LEFT — switching amount ↔ percent rewrites locked numbers. The proportion
+  survives, but a row labelled "held exactly as entered" changes its digits. The honest fix is
+  wording, not machinery.
