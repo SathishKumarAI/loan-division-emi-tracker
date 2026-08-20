@@ -1,0 +1,4 @@
+# Netlify / Cloudflare Pages: serve the SPA for any path.
+# Navigation is hash-based, so this only matters for a hard refresh on a URL a
+# link or a share produced. Without it the host 404s instead of loading the app.
+/*  /index.html  200
