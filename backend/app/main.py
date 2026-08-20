@@ -106,8 +106,14 @@ async def pdf_analyze(
     file_hash = hashlib.sha256(raw).hexdigest()[:16]
 
     with tempfile.TemporaryDirectory() as workdir:
-        text = extract_text(raw)
-        images = render_images(raw, workdir)
+        # A file that is not a readable PDF is the caller's problem, not a
+        # server fault: unwrapped, PyMuPDF's exception escaped as a 500 with a
+        # stack trace, and the UI showed "Backend returned 500".
+        try:
+            text = extract_text(raw)
+            images = render_images(raw, workdir)
+        except Exception as e:
+            raise HTTPException(400, f"could not read that PDF: {e}")
         try:
             result = analyze_pdf(text, images, workdir)
         except Exception as e:  # surface a clean error to the UI

@@ -117,6 +117,26 @@ def test_an_unconfigured_backend_is_not_unlocked_by_any_token(unconfigured):
     assert unconfigured.get("/api/datasets", headers=_bearer(ALICE)).status_code == 503
 
 
+# --- uploads ---
+def test_a_file_that_is_not_a_pdf_is_a_400_not_a_500(secured):
+    r = secured.post(
+        "/api/pdf/analyze",
+        files={"file": ("x.pdf", b"%PDF-1.4 not really", "application/pdf")},
+        headers=_bearer(ALICE),
+    )
+    assert r.status_code == 400
+    assert "could not read that PDF" in r.json()["detail"]
+
+
+def test_an_empty_upload_is_refused(secured):
+    r = secured.post(
+        "/api/pdf/analyze",
+        files={"file": ("x.pdf", b"", "application/pdf")},
+        headers=_bearer(ALICE),
+    )
+    assert r.status_code == 400
+
+
 # --- rate limiting ---
 def test_the_ai_endpoint_is_metered_per_owner(secured, monkeypatch):
     from app import limits

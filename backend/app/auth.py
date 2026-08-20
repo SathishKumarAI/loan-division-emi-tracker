@@ -86,7 +86,9 @@ def current_owner(authorization: str | None = Header(default=None)) -> str:
 
 def warn_if_unconfigured() -> None:
     if not auth_required():
+        # ASCII only: this lands in a console that may not be UTF-8 (a Windows
+        # code page mangled the em dash into a replacement character).
         log.warning(
-            "API_TOKENS is not set — server storage and PDF analysis are disabled. "
+            "API_TOKENS is not set: server storage and PDF analysis are disabled. "
             "Generate one with `openssl rand -hex 24` and set API_TOKENS to enable them."
         )
