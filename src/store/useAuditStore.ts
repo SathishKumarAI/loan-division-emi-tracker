@@ -15,6 +15,8 @@ export interface AuditEntry {
 interface AuditStore {
   entries: AuditEntry[]
   log: (field: string, detail: string) => void
+  /** Replace the whole trail — a restored backup brings its own history. */
+  restore: (entries: AuditEntry[]) => void
   clear: () => void
 }
 
@@ -29,6 +31,7 @@ export const useAuditStore = create<AuditStore>()(
             ...s.entries,
           ].slice(0, 500),
         })),
+      restore: (entries) => set({ entries: entries.slice(0, 500) }),
       clear: () => set({ entries: [] }),
     }),
     { name: 'loan-division-audit' },

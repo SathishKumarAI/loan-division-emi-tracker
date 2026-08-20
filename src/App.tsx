@@ -5,6 +5,7 @@ import { useAuditRecorder } from './lib/useAuditRecorder'
 import { Toasts } from './components/Toasts'
 import { CommandPalette } from './components/CommandPalette'
 import { Sidebar, NavDrawer } from './components/Nav'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 // Route pages are lazy-loaded so their heavy dependencies (Recharts on the
 // chart pages, pdf.js on Import) split into separate chunks and only download
@@ -23,6 +24,7 @@ const Insights = lazy(() => import('./pages/Insights').then((m) => ({ default: m
 const Payments = lazy(() => import('./pages/Payments').then((m) => ({ default: m.Payments })))
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
 const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })))
+const Data = lazy(() => import('./pages/Data').then((m) => ({ default: m.Data })))
 const Scenarios = lazy(() => import('./pages/Scenarios').then((m) => ({ default: m.Scenarios })))
 const History = lazy(() => import('./pages/History').then((m) => ({ default: m.History })))
 const Docs = lazy(() => import('./pages/Docs').then((m) => ({ default: m.Docs })))
@@ -115,28 +117,45 @@ export default function App() {
           className="min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8"
         >
           <div className="mx-auto max-w-6xl">
-            <Suspense fallback={<PageSkeleton />}>
-              {tab === 'dashboard' && <Dashboard />}
-              {tab === 'story' && <Story />}
-              {tab === 'people' && <People />}
-              {tab === 'setup' && <LoanSetup />}
-              {tab === 'schedule' && <Schedule />}
-              {tab === 'division' && <Division />}
-              {tab === 'ledger' && <Ledger />}
-              {tab === 'settlement' && <Settlement />}
-              {tab === 'closure' && <Closure />}
-              {tab === 'compare' && <Compare />}
-              {tab === 'insights' && <Insights />}
-              {tab === 'payments' && <Payments />}
-              {tab === 'scenarios' && <Scenarios />}
-              {tab === 'import' && <Import />}
-              {tab === 'reports' && <Reports />}
-              {tab === 'history' && <History />}
-              {tab === 'docs' && <Docs />}
-            </Suspense>
+            <ErrorBoundary resetKey={tab}>
+              <Suspense fallback={<PageSkeleton />}>
+                {tab === 'dashboard' && <Dashboard />}
+                {tab === 'story' && <Story />}
+                {tab === 'people' && <People />}
+                {tab === 'setup' && <LoanSetup />}
+                {tab === 'schedule' && <Schedule />}
+                {tab === 'division' && <Division />}
+                {tab === 'ledger' && <Ledger />}
+                {tab === 'settlement' && <Settlement />}
+                {tab === 'closure' && <Closure />}
+                {tab === 'compare' && <Compare />}
+                {tab === 'insights' && <Insights />}
+                {tab === 'payments' && <Payments />}
+                {tab === 'scenarios' && <Scenarios />}
+                {tab === 'import' && <Import />}
+                {tab === 'data' && <Data />}
+                {tab === 'reports' && <Reports />}
+                {tab === 'history' && <History />}
+                {tab === 'docs' && <Docs />}
+              </Suspense>
+            </ErrorBoundary>
 
-            <footer className="mt-12 border-t border-surface0 pt-5 text-xs text-overlay0">
-              Every figure is computed in your browser and traceable to the schedule it came from.
+            <footer className="mt-12 space-y-1 border-t border-surface0 pt-5 text-xs text-overlay0">
+              <p>
+                Every figure is computed in your browser and traceable to the schedule it came from.
+                Nothing is uploaded and there is no account.
+              </p>
+              <p>
+                Computed estimates for your own planning — not financial advice, and not a lender's
+                statement or certificate. Your data lives in this browser:{' '}
+                <button
+                  onClick={() => setTab('data')}
+                  className="underline decoration-dotted underline-offset-4 hover:text-subtext0"
+                >
+                  take a backup
+                </button>
+                .
+              </p>
             </footer>
           </div>
         </main>

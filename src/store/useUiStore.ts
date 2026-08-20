@@ -20,6 +20,7 @@ export type Tab =
   | 'payments'
   | 'scenarios'
   | 'import'
+  | 'data'
   | 'reports'
   | 'history'
   | 'docs'
