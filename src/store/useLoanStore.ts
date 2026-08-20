@@ -24,8 +24,13 @@ const uid = (() => {
   return (p: string) => `${p}_${(++n).toString(36)}_${Math.floor(performance.now())}`
 })()
 
-/** Realistic seed: a ₹50L home loan split 3 ways with two rate resets. */
-const seedLoan: MasterLoan = {
+/**
+ * Realistic seed: a ₹50L home loan split 3 ways with two rate resets.
+ * Exported because `lib/sampleData.ts` compares live state against it to decide
+ * whether the user is still looking at the demo — first-run guidance depends on
+ * telling the sample apart from a real loan.
+ */
+export const seedLoan: MasterLoan = {
   principal: 5000000,
   startDate: '2024-04-01',
   tenureMonths: 240,
@@ -42,7 +47,7 @@ const seedLoan: MasterLoan = {
   ],
 }
 
-const seedBorrowers: Borrower[] = [
+export const seedBorrowers: Borrower[] = [
   { id: 'b_asha', name: 'Asha', contact: 'asha@example.com', allocation: 50 },
   { id: 'b_bala', name: 'Bala', contact: 'bala@example.com', allocation: 30 },
   { id: 'b_chitra', name: 'Chitra', contact: 'chitra@example.com', allocation: 20 },

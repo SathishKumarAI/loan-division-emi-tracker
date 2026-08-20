@@ -6,6 +6,7 @@ import { Toasts } from './components/Toasts'
 import { CommandPalette } from './components/CommandPalette'
 import { Sidebar, NavDrawer } from './components/Nav'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { SampleNotice } from './components/SampleNotice'
 
 // Route pages are lazy-loaded so their heavy dependencies (Recharts on the
 // chart pages, pdf.js on Import) split into separate chunks and only download
@@ -117,6 +118,9 @@ export default function App() {
           className="min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8"
         >
           <div className="mx-auto max-w-6xl">
+            {/* Every page shows figures derived from the loan, so every page
+                has to say when that loan is the demo. */}
+            <SampleNotice />
             <ErrorBoundary resetKey={tab}>
               <Suspense fallback={<PageSkeleton />}>
                 {tab === 'dashboard' && <Dashboard />}
