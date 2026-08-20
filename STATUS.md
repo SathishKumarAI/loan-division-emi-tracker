@@ -14,8 +14,13 @@ Update this when you STOP working, not when you start.
 - **Next action:** pick a domain and deploy `dist/` to Cloudflare Pages (settings in
   `docs/DEPLOY.md` §1), then walk the §3 pre-deploy checklist — especially the backup → clear site
   data → restore round trip, which has been tested in Vitest but not in a browser.
-- **Unverified (2026-08-20):** the `Your data` page, the PWA install and the offline run have not
-  been opened in a browser. They rest on the build, the unit tests and the generated `sw.js`.
+- **Verified in a browser (2026-08-20, `vite preview` :4173):** backup downloaded and read back,
+  an edited backup restored and the new principal read off the People page, a non-JSON file
+  rejected without changing anything, service worker active and controlling with 65 precached
+  entries, console clean. Details in `docs/TICKETS.md` T-027.
+- **Still unverified:** the PWA *installed* (as opposed to registered) and a genuinely offline
+  reload; and the backend security work has only been exercised by pytest, never against a running
+  container.
 
 ### Before 2026-08-20
 
