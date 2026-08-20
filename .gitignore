@@ -23,8 +23,19 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local env (API keys)
+# Local env (API keys, backend access tokens) — and any copy of one. A backup
+# of a credential file is still a live credential.
 .env
+.env.*
+!.env.example
+*.env.bak
+*.env.orig
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
 
 # Reference screenshots — real PII (phone numbers, UPI handles, account tails,
 # UTRs, transaction IDs). Repo is public; these must never be committed.
