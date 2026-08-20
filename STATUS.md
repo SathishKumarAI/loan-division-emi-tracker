@@ -21,9 +21,11 @@ Update this when you STOP working, not when you start.
   Offline confirmed the hard way: preview server killed, page reloaded, worker served the whole
   app and every lazy route. The sample loan is now labelled, and the label clears itself on the
   first real edit.
+  Backend checked against a live uvicorn too, not just pytest: token isolation, fail-closed with
+  no `API_TOKENS`, and the rate limit all behave as designed (T-027). That probing turned up a real
+  bug — a corrupt upload returned 500 — now 400, fixed and tested.
 - **Still unverified:** the PWA *installed* to the OS (as opposed to registered and serving
-  offline), and the backend security work, which has only been exercised by pytest — never against
-  a running container.
+  offline), and the full `docker compose` stack, which has not been brought up on this box.
 
 ### Before 2026-08-20
 
