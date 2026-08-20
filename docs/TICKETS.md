@@ -363,3 +363,14 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
   why it has no dismiss — a dismiss would hide a warning that is still true. Verified in a browser:
   present on the seed, gone the moment the principal was typed to 60,00,000, back after reset.
   311 tests.
+- 2026-08-20 BACKEND VERIFIED AGAINST A REAL SERVER (uvicorn on :8001/:8002, not the test client) —
+  with `API_TOKENS=tok-alice,tok-bob`: health reports `auth_ok` per token; no token and a wrong
+  token both 401; Alice saved `d1`, Bob's list came back `[]`, Bob got 404 reading it, 409 trying
+  to overwrite it and 404 deleting it, and Alice's copy was byte-identical afterwards. With
+  `API_TOKENS` empty: `storage_enabled:false`, every data route 503 — including with a valid-looking
+  token — and the startup warning printed. Rate limit at `AI_RATE_LIMIT=2`: third analysis 429 with
+  `retry-after: 3600`.
+- 2026-08-20 BUG FOUND WHILE PROBING, FIXED — a corrupt upload returned **500 with a stack trace**
+  because `extract_text`/`render_images` sat outside the try that maps failures to a status. The UI
+  showed "Backend returned 500" for what is just the wrong file. Now 400, "could not read that PDF:
+  Failed to open stream". Two cases added; 16 backend tests.

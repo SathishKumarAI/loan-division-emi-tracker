@@ -18,9 +18,12 @@ Update this when you STOP working, not when you start.
   an edited backup restored and the new principal read off the People page, a non-JSON file
   rejected without changing anything, service worker active and controlling with 65 precached
   entries, console clean. Details in `docs/TICKETS.md` T-027.
-- **Still unverified:** the PWA *installed* (as opposed to registered) and a genuinely offline
-  reload; and the backend security work has only been exercised by pytest, never against a running
-  container.
+  Offline confirmed the hard way: preview server killed, page reloaded, worker served the whole
+  app and every lazy route. The sample loan is now labelled, and the label clears itself on the
+  first real edit.
+- **Still unverified:** the PWA *installed* to the OS (as opposed to registered and serving
+  offline), and the backend security work, which has only been exercised by pytest — never against
+  a running container.
 
 ### Before 2026-08-20
 
