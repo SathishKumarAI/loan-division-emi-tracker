@@ -343,3 +343,12 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
 - 2026-08-20 KNOWN, LEFT — the sample loan is not labelled as a sample, so a first-time user cannot
   tell demo data from their own. Also not done: any hosted deploy (no domain chosen), and the 80E
   pack as a sellable PDF.
+- 2026-08-20 VERIFIED IN A BROWSER (production build, `vite preview` :4173) — clicked Download
+  backup and read the blob back: `format: loan-division-tracker/backup`, v1, the seed loan intact.
+  Edited that file to ₹77,77,777 and a renamed person, fed it to the restore input, got the
+  confirm ("3 people · 0 payments · exported 2026-08-20"), clicked through, and the People page
+  then read **₹77,77,777.00** with the renamed person in the field — so restore reaches the UI, not
+  just localStorage. A non-JSON file produced "Could not restore: that file is not JSON" and
+  changed nothing. Service worker active and controlling, 65 entries precached, `/index.html`
+  served from the workbox cache. Console clean, no errors or warnings. Reset to the sample loan
+  afterwards; the browser is left holding seed data.
