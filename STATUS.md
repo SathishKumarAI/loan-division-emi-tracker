@@ -2,9 +2,23 @@
 
 Update this when you STOP working, not when you start.
 
-- **Last touched:** 2026-08-04
-- **Branch:** `feat/shared-pool-division` — **pushed** to origin (2026-08-04, on request), PR open,
-  NOT merged to `main`. 25 commits ahead.
+- **Last touched:** 2026-08-20
+- **Branch:** `feat/productionize` — **T-027 done, committed, not pushed.** Branched off
+  `feat/manual-entry-locks`.
+- **Where I stopped (2026-08-20):** the app is now shippable. Backup/restore (`Your data` tab),
+  installable offline PWA, render-error rescue, CI on every push, and a backend that **fails
+  closed** (no `API_TOKENS` → 503, per-token data ownership, rate-limited AI). Product and deploy
+  decisions written down in `docs/PRODUCT.md` and `docs/DEPLOY.md`.
+  **303 Vitest + 14 pytest pass**, `tsc -b` clean, eslint 0/0, build green (sw.js, 67 precache
+  entries).
+- **Next action:** pick a domain and deploy `dist/` to Cloudflare Pages (settings in
+  `docs/DEPLOY.md` §1), then walk the §3 pre-deploy checklist — especially the backup → clear site
+  data → restore round trip, which has been tested in Vitest but not in a browser.
+- **Unverified (2026-08-20):** the `Your data` page, the PWA install and the offline run have not
+  been opened in a browser. They rest on the build, the unit tests and the generated `sw.js`.
+
+### Before 2026-08-20
+
 - **Where I stopped:** T-015…T-020 done, then **T-021 Compare tab (stages 0–2, `595c103`)**,
   **T-022 pool-engine migration (`8d328c5`)**, **T-023 financial year + 80E (`832205f`)**,
   **T-024 contribution over time (`639a129`)**, **T-025 the math written out (`3a0eb4b`)** and

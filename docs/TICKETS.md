@@ -303,3 +303,43 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
 - 2026-08-19 KNOWN, LEFT — switching amount ↔ percent rewrites locked numbers. The proportion
   survives, but a row labelled "held exactly as entered" changes its digits. The honest fix is
   wording, not machinery.
+
+## T-027 — production shape: backup, offline, CI, and a backend that fails closed
+
+- 2026-08-20 WHY — the app was a good calculator that could not be shipped to anyone: no CI, no way
+  to get data out of the browser it lived in, no service worker, and a backend whose every route
+  was readable and writable by anyone who could reach port 8000.
+- 2026-08-20 THE PRODUCT DECISION — ship the **static, no-account, local-first** app. Storing loan
+  data server-side makes the operator a DPDP data fiduciary (consent, deletion, breach notice) and
+  buys the user nothing that a backup file does not. The backend stays a self-host option.
+  Written up in `docs/PRODUCT.md` and `docs/DEPLOY.md`.
+- 2026-08-20 BACKUP/RESTORE — `src/lib/backup.ts`: versioned envelope, validation, a migration
+  table that is empty on purpose so the next format change is a one-line add. Validation is real
+  (this is a trust boundary: the file replaces everything) — principal, start date, tenure, rate
+  timeline, every person's allocation. Lenient about provenance: a bare state dump from the old
+  JSON export still imports. `components/BackupPanel.tsx` owns the picker and the confirm step.
+- 2026-08-20 THE FAIL-CLOSED CALL, AND THE ONE I BACKED OUT OF — first cut ran open when
+  `API_TOKENS` was unset and refused non-loopback callers. That is wrong under Docker: the port
+  forward rewrites the peer address, so every request looks local and the guard protects nothing.
+  Replaced with: **no tokens means storage is off** (503 on every data route). One forgotten
+  environment variable must not be able to publish every dataset.
+- 2026-08-20 OWNERSHIP — a token is an identity, `sha256(token)[:32]`; the secret never reaches the
+  database. Every query filters on owner. Another owner's id returns **404, not 403** — a 403 would
+  confirm the row exists. A write to a taken id is 409, never a takeover.
+- 2026-08-20 RATE LIMIT — `backend/app/limits.py`, 20 analyses per token per hour. Each call is a
+  Claude request over the PDF text plus one image per page; unmetered, one token is an open bill.
+- 2026-08-20 PWA — `vite-plugin-pwa`, `autoUpdate`, 6 MB precache cap because pdf.js's worker is
+  well over the 2 MB default and an offline app that cannot open its own import is not offline.
+  67 entries, 2.9 MB. One SVG icon rather than a PNG ladder.
+- 2026-08-20 ERROR BOUNDARY — a thrown render used to blank the app, and a blank app with data only
+  in localStorage is indistinguishable from lost data. `ErrorBoundary` keeps the shell up and
+  offers a raw localStorage dump *before* anything is cleared — the store itself may be the fault.
+- 2026-08-20 CI — `.github/workflows/ci.yml`: lint, typecheck, Vitest, build, plus backend pytest.
+  One file, no version matrix; a matrix would test npm, not this app.
+- 2026-08-20 TESTS — 303 Vitest (14 new in `backup.test.ts`, each named for the loss it prevents)
+  and 14 backend pytest (each named for the leak it prevents, including one owner failing to
+  overwrite, delete or even confirm the existence of another's dataset, and a pre-ownership
+  database keeping its rows through the migration). `tsc -b` clean, eslint 0/0, build green.
+- 2026-08-20 KNOWN, LEFT — the sample loan is not labelled as a sample, so a first-time user cannot
+  tell demo data from their own. Also not done: any hosted deploy (no domain chosen), and the 80E
+  pack as a sellable PDF.

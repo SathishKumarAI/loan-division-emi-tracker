@@ -14,8 +14,21 @@ A browser-based React app that manages **one bank loan shared by several people*
 | **4 — Pooled division** | One bank balance with interest re-divided pro-rata, grace/moratorium phases with deliberate capitalization, 30U/360 mid-period proration, full bank-schedule import, Division / Ledger / Settlement / Closure tabs | ✅ done |
 | **5 — Reading the loan** | Explain (plain English), Insights (Shapley cost attribution + rate shocks), Compare (true cost of a quote), financial-year and Section 80E views, contribution over time | ✅ done |
 | **6 — The math, documented** | `docs/math/` — every calculation written out, readable in-app under **The math** | ✅ done |
+| **7 — Shippable** | Backup/restore, installable PWA that works offline, render-error rescue, CI on every push, token-authenticated backend with per-owner isolation | ✅ done |
 
-**271 tests** (Vitest) · `tsc -b` clean · eslint 0/0.
+**303 Vitest tests + 14 backend pytest tests** · `tsc -b` clean · eslint 0/0 · CI runs all of it.
+
+## Your data
+
+It stays in your browser. There is no account, no upload, and no server involved
+unless you deliberately run one yourself.
+
+That means **this browser is the only copy**: clearing site data deletes the
+loan. **Your data → Download backup** writes a JSON file with the loan, the
+people, every payment and the history; restoring validates it before it
+replaces anything. Deploy notes and the optional backend's security rules are in
+[`docs/DEPLOY.md`](docs/DEPLOY.md); who this is for and how it might pay is in
+[`docs/PRODUCT.md`](docs/PRODUCT.md).
 
 ## The two models
 
@@ -62,7 +75,15 @@ This brings up two services:
 
 The backend defaults to `AI_MODE=claude_cli`, reusing your host Claude Code login via a read-only `~/.claude` mount (no API key, no per-token billing). To use the API instead, copy `.env.example` → `.env` and set `AI_MODE=anthropic_api` + `ANTHROPIC_API_KEY`. Design and trade-offs: [`docs/AI-AND-BACKEND.md`](docs/AI-AND-BACKEND.md).
 
-When the backend is up, the **Import PDF** tab sends the document to Claude — which extracts the rate timeline *and reasons about it* (flags out-of-order dates, implausible jumps, missing interest-type/day-count/penalty terms), pre-filling the parse-then-confirm screen — and **Reports → Server storage** can save/load the dataset to the backend. With the backend down, Import falls back to the in-browser regex parser and storage stays local.
+**The backend stores nothing until you give it tokens.** Set `API_TOKENS` (one
+secret per person, `openssl rand -hex 24`) in `.env`; without it every data
+route answers `503`, because the alternative — serving openly when
+unconfigured — turns one forgotten variable into a public dump of everyone's
+loans. Each token is an identity and sees only its own datasets. Full rules,
+including what must be true before exposing it on a network:
+[`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+When the backend is up and a token is set, the **Import PDF** tab sends the document to Claude — which extracts the rate timeline *and reasons about it* (flags out-of-order dates, implausible jumps, missing interest-type/day-count/penalty terms), pre-filling the parse-then-confirm screen — and **Your data → Sync to a server** can save/load the dataset. With the backend down, Import falls back to the in-browser regex parser and storage stays local.
 
 ## Architecture
 

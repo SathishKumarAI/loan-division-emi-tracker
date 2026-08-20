@@ -29,15 +29,19 @@ src/
   store/       Zustand: useLoanStore (persisted data), useUiStore (tabs/toasts/palette,
                ephemeral), useAuditStore (persisted audit log)
   lib/         useLoanResult (memoized computeLoan) · format · export (dynamic-imported
-               xlsx/jspdf) · pdfParse(+Core) · scenarios · milestones · api (backend client)
+               xlsx/jspdf) · pdfParse(+Core) · scenarios · milestones · api (backend client,
+               bearer token) · backup (backup-file format, validation, migrations — pure)
   components/  ui primitives · KpiCard · charts · ScheduleTable (table + mobile cards) ·
-               Toasts · CommandPalette · Milestones
+               Toasts · CommandPalette · Milestones · ErrorBoundary ·
+               BackupPanel / BackendPanel (composed by pages/Data)
   pages/       Dashboard · Story(Explain) · Schedule · Division · Insights · Scenarios ·
                Closure · Compare · People · Ledger · Settlement · Payments ·
-               LoanSetup · Import · Reports · History · Docs(renders docs/math via marked)
+               LoanSetup · Import · Data · Reports · History · Docs(renders docs/math via marked)
                (all lazy-loaded in App.tsx; nav model in lib/nav.ts feeds sidebar + ⌘K)
-backend/       FastAPI: db.py (SQLite datasets+findings) · pdf.py (PyMuPDF text+PNGs) ·
-               ai.py (Claude CLI / Anthropic API) · main.py (routes)
+backend/       FastAPI: db.py (SQLite datasets+findings, every query owner-scoped) ·
+               auth.py (bearer tokens → owner hash; no tokens = storage OFF, 503) ·
+               limits.py (per-owner AI rate limit) · pdf.py (PyMuPDF text+PNGs) ·
+               ai.py (Claude CLI / Anthropic API) · main.py (routes) · tests/ (pytest)
 ```
 
 Stack: React 19 + TS + Vite · Tailwind v4 (Catppuccin Latte/Mocha) · Zustand · Recharts ·
@@ -46,15 +50,26 @@ decimal.js · SheetJS + jsPDF (lazy) · pdf.js · Vitest. Backend: FastAPI + PyM
 ## Run
 ```bash
 npm install && npm run dev      # http://localhost:5173
-npm test                        # 267 Vitest tests (engine + pdf parsers + doc examples)
-npm run build                   # tsc -b && vite build
+npm test                        # 303 Vitest tests (engine + pdf parsers + doc examples + backup)
+npm run build                   # tsc -b && vite build (also emits the service worker)
+python -m pytest backend/tests -q   # 14 backend tests (auth, ownership, limits, migration)
 
-docker compose up -d --build    # web http://localhost:8090  + backend http://localhost:8000
+docker compose up -d --build    # web http://localhost:8090  + backend 127.0.0.1:8000
 ```
+CI (`.github/workflows/ci.yml`) runs exactly these on every push.
 - AI backend defaults to `AI_MODE=claude_cli`, reusing the host `~/.claude` login (mounted read-only).
   For the API: copy `.env.example`→`.env`, set `AI_MODE=anthropic_api` + `ANTHROPIC_API_KEY`.
 - App is **local-first**: with the backend off, Import falls back to the in-browser regex parser and
   storage stays in localStorage.
+
+## Shipping shape (decided, don't re-litigate)
+- The **product is the static app**: no accounts, no server, nothing uploaded. Storing loan data
+  server-side makes you a DPDP data fiduciary and buys the user nothing a backup file doesn't.
+  `docs/PRODUCT.md` (positioning, who it's for, how it could pay) · `docs/DEPLOY.md` (how to ship).
+- The backend is a **self-host option**, not part of the product. It **fails closed**: no
+  `API_TOKENS` → data routes 503. Never "open by default", and never trust the peer IP to decide —
+  behind Docker or a proxy every request looks local.
+- **`AI_MODE=claude_cli` cannot run on a server** — it reuses a host `~/.claude` login.
 
 ## Gotchas
 - **Ports:** 8080/8081 on this host are taken by the `bujo` stack — web uses **8090**.
@@ -78,6 +93,7 @@ docker compose up -d --build    # web http://localhost:8090  + backend http://lo
 - **Not deployed** — local Docker only, by request.
 
 ## Where to continue (backlog)
-T-008 cloud sync/multi-device · T-009 penal-charge engine (RBI 2024, non-capitalized) ·
-T-010 per-person agreement PDF · T-011 PWA offline. Plus: Claude validating a *stated* EMI against
-the computed schedule; multi-dataset management UI (backend already supports it).
+T-009 penal-charge engine (RBI 2024, non-capitalized) · T-010 per-person agreement PDF.
+Plus: Claude validating a *stated* EMI against the computed schedule; the Section 80E pack as a
+packaged PDF (see `docs/PRODUCT.md` — the strongest paid candidate).
+Done under T-027: T-008 (sync, as token-scoped self-host) and T-011 (PWA).
