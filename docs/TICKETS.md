@@ -352,3 +352,14 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
   changed nothing. Service worker active and controlling, 65 entries precached, `/index.html`
   served from the workbox cache. Console clean, no errors or warnings. Reset to the sample loan
   afterwards; the browser is left holding seed data.
+- 2026-08-20 OFFLINE, VERIFIED FOR REAL — killed the preview server, then reloaded the page. The
+  worker served it: Dashboard rendered with the engine's own figures (₹50,00,000 borrowed,
+  ₹11.59 L accounted for), and Schedule, Division, Your data and The math all opened, so the lazy
+  route chunks are precached too. Only console error was the backend health probe's
+  `ERR_CONNECTION_REFUSED`, which is the local-first fallback working.
+- 2026-08-20 SAMPLE LOAN NOW LABELLED (the gap left above) — `lib/sampleData.ts` derives "is this
+  still the demo" by comparing live state to the seed, rather than storing a flag: nothing to keep
+  in sync, nothing to migrate, and the notice clears itself on the first real edit. That is also
+  why it has no dismiss — a dismiss would hide a warning that is still true. Verified in a browser:
+  present on the seed, gone the moment the principal was typed to 60,00,000, back after reset.
+  311 tests.
