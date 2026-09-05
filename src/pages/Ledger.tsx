@@ -17,66 +17,38 @@ import { formatINR } from '../engine'
 import type { PaymentKind } from '../engine'
 import { formatDate, formatINRCompact, todayISO } from '../lib/format'
 import { resolveBorrowerId } from '../lib/borrowers'
+import { buildLedger } from '../lib/ledger'
+import type { LedgerEntry } from '../lib/ledger'
+import { TransactionTimeline } from '../components/ledgerCharts'
 
-type Entry = {
-  id: string
-  date: string
-  /** Ids, so filtering never depends on two people having distinct names. */
-  fromId: string
-  toId: string
-  from: string
-  to: string
-  amount: number
-  kind: string
-  reachesBank: boolean
-  note?: string
-  ref?: string
-  remove: () => void
-}
+/** A ledger entry plus the page's own remove action. */
+type Entry = LedgerEntry & { remove: () => void }
 
 export function Ledger() {
-  const { borrowers, payments, settlements, addPayment, removePayment, addSettlement, removeSettlement } =
+  const { loan, borrowers, payments, settlements, addPayment, removePayment, addSettlement, removeSettlement } =
     useLoanStore()
   const toast = useUiStore((s) => s.toast)
   const [filter, setFilter] = useState<string>('all')
 
   const nameOf = (id: string) => borrowers.find((b) => b.id === id)?.name ?? id
 
-  const entries = useMemo<Entry[]>(() => {
-    const fromPayments: Entry[] = payments.map((p) => ({
-      id: p.id,
-      date: p.date,
-      fromId: p.borrowerId,
-      toId: (p.paidTo ?? 'bank') === 'bank' ? 'bank' : (p.paidTo as string),
-      from: nameOf(p.borrowerId),
-      to: (p.paidTo ?? 'bank') === 'bank' ? 'Bank' : nameOf(p.paidTo as string),
-      amount: p.amount,
-      kind: p.kind,
-      reachesBank: (p.paidTo ?? 'bank') === 'bank' && p.kind !== 'missed',
-      note: p.note,
-      ref: p.ref,
-      remove: () => removePayment(p.id),
-    }))
-    const fromSettlements: Entry[] = settlements.map((s) => ({
-      id: s.id,
-      date: s.date,
-      fromId: s.fromBorrowerId,
-      toId: s.toBorrowerId,
-      from: nameOf(s.fromBorrowerId),
-      to: nameOf(s.toBorrowerId),
-      amount: s.amount,
-      kind: 'reimbursement',
-      reachesBank: false,
-      note: s.note,
-      ref: s.ref,
-      remove: () => removeSettlement(s.id),
-    }))
-    return [...fromPayments, ...fromSettlements].sort((a, b) => (a.date < b.date ? 1 : -1))
+  const entries = useMemo<Entry[]>(
+    () =>
+      buildLedger(borrowers, payments, settlements).map((e) => ({
+        ...e,
+        remove: () => (e.kind === 'reimbursement' ? removeSettlement(e.id) : removePayment(e.id)),
+      })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payments, settlements, borrowers])
+    [payments, settlements, borrowers],
+  )
+
+  /** Newest first for the table; the chart wants them in the order they happened. */
+  const newestFirst = useMemo(() => [...entries].reverse(), [entries])
 
   const visible =
-    filter === 'all' ? entries : entries.filter((e) => e.fromId === filter || e.toId === filter)
+    filter === 'all'
+      ? newestFirst
+      : newestFirst.filter((e) => e.fromId === filter || e.toId === filter)
 
   const toBank = entries.filter((e) => e.reachesBank).reduce((a, e) => a + e.amount, 0)
   const betweenPeople = entries
@@ -114,6 +86,24 @@ export function Ledger() {
           }}
         />
       </div>
+
+      <Section
+        boxed
+        title="Timeline"
+        hint="Every movement at its own date and size. Dashed lines are rate changes; the orange line is the running total that reached the bank."
+      >
+        {visible.length === 0 ? (
+          <EmptyState
+            title="Nothing to plot yet"
+            hint="Record a payment or a reimbursement below and it appears here, on the date it happened."
+          />
+        ) : (
+          <TransactionTimeline
+            entries={[...visible].reverse()}
+            rateChanges={loan.rateTimeline}
+          />
+        )}
+      </Section>
 
       <Section
         boxed

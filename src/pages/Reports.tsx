@@ -9,7 +9,7 @@ import { Button, Banner, Tag } from '../components/ui'
 import { PageHeader, Section, DataTable, Th, Num, Cell } from '../components/layout'
 import { formatINR, activeAnnualRate, byFiscalYear } from '../engine'
 import { cmpISO } from '../engine'
-import { exportStatementPDF, exportICS, exportJSON, exportFiscalYearCSV } from '../lib/export'
+import { exportStatementPDF, exportICS, exportJSON, exportFiscalYearCSV, exportWorkbookXLSX } from '../lib/export'
 import { formatDate } from '../lib/format'
 
 export function Reports() {
@@ -105,6 +105,31 @@ export function Reports() {
           title="Reports & export"
           answers="Per-person statements to hand over, calendar reminders for the due dates, and a full backup of everything in the app."
         />
+
+      <Section
+        boxed
+        title="Everything, one Excel workbook"
+        hint="Summary, people, rate timeline, the money timeline, financial years, Section 80E, and every schedule — one sheet each, formatted for reading"
+        actions={
+          <Button
+            variant="primary"
+            onClick={() => {
+              exportWorkbookXLSX(
+                { loan, borrowers, payments, settlements: store.settlements, asOf, result, years },
+                `loan-division-${asOf}`,
+              )
+              toast('Excel workbook downloaded')
+            }}
+          >
+            Export Excel
+          </Button>
+        }
+      >
+        <Banner kind="info">
+          Amounts are real number cells in rupee format and dates are real dates, so Excel can sum,
+          sort and filter them. Every sheet has a header filter and a totals row.
+        </Banner>
+      </Section>
 
       <Section
         title="Year by year"

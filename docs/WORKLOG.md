@@ -1,5 +1,41 @@
 # Worklog
 
+## 2026-09-04 — The Excel export people can actually read, and a timeline of the money (T-028)
+
+**Summary:** the Excel button wrote one sheet of raw numbers — no widths, no currency format, dates
+as text, and only the schedule currently on screen. Now every Excel path goes through one sheet
+builder, and Reports exports the whole app as ten formatted sheets. Separately, the Ledger page
+gained a chart: every recorded movement on a real time axis, at its own amount.
+
+**Changes:**
+- `src/lib/exportWorkbook.ts` (new) — `workbookSheets()` (pure, tested) → `buildWorkbook()` →
+  `writeWorkbook()`. Sheets: Summary · People · Rate timeline · Timeline · Financial years ·
+  Section 80E · one schedule per person + the consolidated one.
+- `src/lib/export.ts` — `exportScheduleXLSX` now delegates to the same `scheduleSheet()`, so the
+  one-sheet and the full export cannot drift apart.
+- `src/lib/ledger.ts` (new) — `buildLedger()` + `withRunningToBank()`, lifted out of the Ledger
+  page. Three consumers, one definition of "reached the bank".
+- `src/components/ledgerCharts.tsx` (new) — `TransactionTimeline`: scatter by kind, cumulative
+  step line on the right axis, rate changes as dashed verticals, tooltip naming who paid whom.
+- `src/pages/Ledger.tsx` — uses the shared builder; new Timeline section above the table, and it
+  follows the person filter. `src/pages/Reports.tsx` — Export Excel button.
+- Tests (+26, 329 total): `exportWorkbook.test.ts`, `ledger.test.ts`, `Ledger.test.tsx`.
+
+**Decisions:**
+- Money is a number cell with a number format, never a pre-formatted string. A string cannot be
+  summed, and the whole point of handing someone Excel is that they will re-add it themselves.
+- `"₹"#,##,##0.00` for the lakh/crore grouping — Excel repeats the leftmost separator. SheetJS's
+  own formatter cannot parse that pattern, which is why the check reads `styles.xml`, not
+  `format_cell`.
+- No bold, no fills: cell styling is a SheetJS Pro feature. An autofilter and a totals row do the
+  same job in the community build, and faking headers with unicode would be worse than plain.
+- Timestamped X axis, not one tick per movement, so a three-month gap in payments looks like one.
+
+**Follow-ups:**
+- [ ] The download click itself is unverified in a browser — the Chrome extension was not connected
+      and the devtools profile was locked this session.
+
+
 ## 2026-08-04 (later still) — "The math" tab: the docs, inside the app (T-026)
 
 **Summary:** `docs/math/` was readable on disk only — which meant the screen where a surprising

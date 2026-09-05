@@ -374,3 +374,32 @@ Status keys: `OPEN` · `IN PROGRESS` · `DONE` · `WON'T DO`
   because `extract_text`/`render_images` sat outside the try that maps failures to a status. The UI
   showed "Backend returned 500" for what is just the wrong file. Now 400, "could not read that PDF:
   Failed to open stream". Two cases added; 16 backend tests.
+
+### T-028 — Readable Excel export, every sheet, and a timeline of the movements
+- 2026-09-04 OPENED — the Excel export was one unformatted sheet of raw numbers (`aoa_to_sheet`,
+  no widths, no currency format, dates as text), and it only ever covered the schedule on screen.
+  Nothing in the app plotted *when* money actually moved.
+- 2026-09-04 DONE — `src/lib/exportWorkbook.ts`: pure `workbookSheets()` builds ten sheets
+  (Summary, People, Rate timeline, Timeline, Financial years, Section 80E, one schedule per person
+  plus the consolidated one), `buildWorkbook()` turns specs into a workbook, `writeWorkbook()`
+  writes the file. Money is a real number cell in `"₹"#,##,##0.00` (Indian lakh grouping — Excel
+  repeats the leftmost separator), dates are real date cells, every sheet gets column widths, a
+  header autofilter and a totals row. Reports has an **Export Excel** button; the Schedule page's
+  Excel button now goes through the same sheet builder, so the two cannot drift.
+  Cell *styling* (bold, fills) is SheetJS Pro — absent rather than faked.
+- 2026-09-04 SAME TICKET — `src/lib/ledger.ts` lifts the movement list out of the Ledger page so
+  the page, the new `TransactionTimeline` chart and the Excel Timeline sheet all read one list and
+  one running paid-to-bank total. Chart: every movement on a real time axis at its own amount,
+  scattered by kind, the cumulative-to-bank step line on the right axis, rate changes as dashed
+  verticals.
+- 2026-09-04 BUG FOUND BY THE ROUND-TRIP TEST — a `TOTAL` label in a date column was being fed to
+  `new Date()`, and SheetJS wrote an Invalid Date that made the file refuse to open. Fixed: a
+  string only becomes a date cell if it matches `YYYY-MM-DD`.
+- 2026-09-04 VERIFIED — 329 Vitest (26 new: sheet composition, Excel's name rules, ledger totals,
+  Ledger page mounts with and without movements, and a real `write` → `read` round trip asserting
+  the money cell is `t:'n'` with a rupee format, the due date is a date cell, and every sheet has
+  widths + a filter). `tsc -b` clean, eslint 0, build green. A generated sample workbook's
+  `styles.xml` carries `formatCode="&quot;₹&quot;#,##,##0.00"`.
+  **Not verified in a browser** — the Chrome extension is not connected in this session and the
+  devtools profile was locked, so the download click itself is untested.
+

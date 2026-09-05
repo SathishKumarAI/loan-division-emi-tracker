@@ -6,6 +6,9 @@
 import type { Schedule, ScheduleRow, FiscalYear } from '../engine'
 import { formatINR } from '../engine'
 import { formatDate } from './format'
+import { scheduleSheet, writeWorkbook } from './exportWorkbook'
+
+export { exportWorkbookXLSX } from './exportWorkbook'
 
 const trigger = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob)
@@ -44,13 +47,13 @@ export function exportScheduleCSV(schedule: Schedule, name: string) {
   trigger(new Blob([lines.join('\n')], { type: 'text/csv' }), `${name}.csv`)
 }
 
+/**
+ * One schedule as a formatted single-sheet workbook — currency and date cells,
+ * column widths, autofilter, totals row. Same sheet builder the full workbook
+ * uses, so the two exports never drift apart.
+ */
 export async function exportScheduleXLSX(schedule: Schedule, name: string) {
-  const XLSX = await import('xlsx')
-  const data = [COLS, ...schedule.rows.map(rowToArray)]
-  const ws = XLSX.utils.aoa_to_sheet(data)
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, 'Schedule')
-  XLSX.writeFile(wb, `${name}.xlsx`)
+  await writeWorkbook([scheduleSheet(schedule, 'Schedule')], name)
 }
 
 /**

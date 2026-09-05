@@ -2,9 +2,16 @@
 
 Update this when you STOP working, not when you start.
 
-- **Last touched:** 2026-08-20
-- **Branch:** `feat/productionize` — **T-027 done, committed, not pushed.** Branched off
+- **Last touched:** 2026-09-04
+- **Branch:** `feat/productionize` — **T-027 and T-028 done, committed, not pushed.** Branched off
   `feat/manual-entry-locks`.
+- **Where I stopped (2026-09-04):** T-028 — the Excel export is now ten formatted sheets from one
+  builder (`src/lib/exportWorkbook.ts`, Reports → *Export Excel*), and the Ledger page has a
+  timeline chart of every movement. 329 Vitest pass, `tsc -b` clean, eslint 0, build green.
+  **Trap:** SheetJS community cannot write bold/fills (Pro only) and its own formatter cannot parse
+  the Indian `#,##,##0.00` grouping — check number formats by reading `xl/styles.xml`, not with
+  `format_cell`. **Next action:** click Export Excel in a browser and open the file; the download
+  path is the one thing tests cannot cover, and Chrome automation was unavailable this session.
 - **Where I stopped (2026-08-20):** the app is now shippable. Backup/restore (`Your data` tab),
   installable offline PWA, render-error rescue, CI on every push, and a backend that **fails
   closed** (no `API_TOKENS` → 503, per-token data ownership, rate-limited AI). Product and deploy
