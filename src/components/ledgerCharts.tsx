@@ -54,7 +54,13 @@ const ts = (iso: string) => {
   return new Date(y, (m ?? 1) - 1, d ?? 1).getTime()
 }
 
-type Point = LedgerEntry & { t: number; cumulative: number }
+/**
+ * `ref` is renamed on the way in. Recharts spreads a datum's own keys onto the
+ * SVG node it draws, and React reads a `ref` key as an element ref — a real
+ * UTR string there throws "Expected ref to be a function" and takes the page
+ * down. Every payment recorded with a bank reference has one.
+ */
+type Point = Omit<LedgerEntry, 'ref'> & { t: number; cumulative: number; reference?: string }
 
 function EntryTooltip({ active, payload }: { active?: boolean; payload?: { payload: Point }[] }) {
   const p = payload?.[0]?.payload
@@ -71,7 +77,7 @@ function EntryTooltip({ active, payload }: { active?: boolean; payload?: { paylo
           ? `Reduces the balance · ${formatINR(p.cumulative)} paid to the bank so far`
           : 'Settles a private debt — the loan balance is untouched'}
       </p>
-      {p.ref && <p className="text-overlay0">Ref {p.ref}</p>}
+      {p.reference && <p className="text-overlay0">Ref {p.reference}</p>}
     </div>
   )
 }
@@ -87,7 +93,12 @@ export function TransactionTimeline({
   rateChanges?: RateChange[]
 }) {
   const points: Point[] = useMemo(
-    () => withRunningToBank(entries).map((e) => ({ ...e, t: ts(e.date) })),
+    () =>
+      withRunningToBank(entries).map(({ ref, ...e }) => ({
+        ...e,
+        reference: ref,
+        t: ts(e.date),
+      })),
     [entries],
   )
 

@@ -20,6 +20,24 @@ describe('Ledger page', () => {
     expect(screen.getByText('Nothing to plot yet')).toBeInTheDocument()
   })
 
+  // A payment carrying a UTR used to take the whole page down: Recharts spreads
+  // a datum's keys onto the SVG node and React read `ref` as an element ref.
+  it('survives a payment recorded with a bank reference', () => {
+    act(() =>
+      useLoanStore.getState().addPayment({
+        borrowerId: useLoanStore.getState().borrowers[0].id,
+        date: '2025-03-10',
+        amount: 43000,
+        kind: 'regular',
+        paidTo: 'bank',
+        ref: '208836176395',
+      }),
+    )
+    const { container } = render(<Ledger />)
+    expect(container.querySelector('.recharts-responsive-container')).toBeTruthy()
+    expect(screen.getByText('208836176395')).toBeInTheDocument()
+  })
+
   it('renders the chart once a payment exists', () => {
     act(() =>
       useLoanStore.getState().addPayment({
