@@ -124,12 +124,10 @@ export function Compare() {
     window.history.replaceState(null, '', toHash(s))
   }, [s])
 
-  // Drop the hash on the way out, or a later reload from another tab would
-  // bounce the reader back here (the store reads `#compare` on start).
-  useEffect(
-    () => () => window.history.replaceState(null, '', window.location.pathname),
-    [],
-  )
+  // The hash is not cleared on the way out any more: every page writes its own
+  // name there now, so leaving Compare replaces `#compare?…` with `#insights`
+  // or whatever you went to. Clearing it here would unnavigate the page you
+  // just opened.
 
   const base = {
     principal: s.amount,

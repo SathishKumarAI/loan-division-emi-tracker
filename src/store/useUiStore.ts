@@ -5,25 +5,33 @@
  */
 import { create } from 'zustand'
 
-export type Tab =
-  | 'dashboard'
-  | 'story'
-  | 'people'
-  | 'setup'
-  | 'schedule'
-  | 'division'
-  | 'ledger'
-  | 'settlement'
-  | 'closure'
-  | 'compare'
-  | 'insights'
-  | 'payments'
-  | 'scenarios'
-  | 'import'
-  | 'data'
-  | 'reports'
-  | 'history'
-  | 'docs'
+/**
+ * Every destination, as data rather than a bare union, so `tabFromHash` can
+ * validate a hash against the real list instead of trusting whatever the
+ * address bar holds.
+ */
+export const TABS = [
+  'dashboard',
+  'story',
+  'people',
+  'setup',
+  'schedule',
+  'division',
+  'ledger',
+  'settlement',
+  'closure',
+  'compare',
+  'insights',
+  'payments',
+  'scenarios',
+  'import',
+  'data',
+  'reports',
+  'history',
+  'docs',
+] as const
+
+export type Tab = (typeof TABS)[number]
 
 export interface Toast {
   id: number
@@ -50,19 +58,31 @@ interface UiStore {
 let toastSeq = 0
 
 /**
- * Compare writes its inputs into the hash so a comparison can be sent to
- * someone. That link has to open on Compare, not on the Dashboard — this is the
- * one place the URL feeds navigation, and it stays a prefix check rather than a
- * second routing model.
+ * The hash is the address of a page. `#insights` opens Insights; Compare keeps
+ * appending its own inputs (`#compare?amount=…`) after the page name, so the
+ * parse takes the name and ignores the query.
+ *
+ * Still not a router — there is one navigation model (the `Tab` union) and the
+ * hash is a projection of it. What it buys: every page is linkable, from a
+ * bookmark, from the private reference portal, or from one person to another.
  */
-const tabFromHash = (): Tab =>
-  typeof window !== 'undefined' && window.location.hash.startsWith('#compare')
-    ? 'compare'
-    : 'dashboard'
+const tabFromHash = (): Tab => {
+  if (typeof window === 'undefined') return 'dashboard'
+  const name = window.location.hash.replace(/^#/, '').split(/[?&]/)[0]
+  return (TABS as readonly string[]).includes(name) ? (name as Tab) : 'dashboard'
+}
 
 export const useUiStore = create<UiStore>()((set) => ({
   tab: tabFromHash(),
-  setTab: (t) => set({ tab: t }),
+  setTab: (t) => {
+    // `replaceState`, not an assignment to `location.hash`: navigating the
+    // sidebar should not fill the back button with every page you passed
+    // through, and Compare rewrites this same hash on every keystroke.
+    if (typeof window !== 'undefined' && tabFromHash() !== t) {
+      window.history.replaceState(null, '', '#' + t)
+    }
+    set({ tab: t })
+  },
   paletteOpen: false,
   setPaletteOpen: (open) => set({ paletteOpen: open }),
   toasts: [],
@@ -75,3 +95,13 @@ export const useUiStore = create<UiStore>()((set) => ({
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }))
+
+// Someone editing the address bar, or the browser's back button, is a
+// navigation like any other. Module scope rather than a component effect: there
+// is exactly one store, so there should be exactly one listener.
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => {
+    const t = tabFromHash()
+    if (useUiStore.getState().tab !== t) useUiStore.setState({ tab: t })
+  })
+}

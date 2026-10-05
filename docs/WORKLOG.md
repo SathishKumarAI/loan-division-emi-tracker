@@ -1,5 +1,53 @@
 # Worklog
 
+## 2026-10-05 — Every page gets an address, and one portal over the private reference folder
+
+**Summary:** the app navigated by a `Tab` union with no URL, so there was no way to send someone —
+or a page — to anything but the Dashboard. Every page is now addressable by hash. Alongside it,
+`docs/ref_files/` (gitignored, never committed) gained a generated front door: one searchable page
+over every private artifact plus every app page, including an all-charts-one-scroll view.
+
+**Changes (committed):**
+- `src/store/useUiStore.ts` — `TABS` exported as data so `tabFromHash()` can validate against the
+  real list instead of trusting the address bar; `setTab` writes the page name back with
+  `replaceState`; a module-level `hashchange` listener follows the back button and pasted links.
+- `src/pages/Compare.tsx` — the unmount hash-clear is **deleted**. It existed because the store
+  read only `#compare`; now that every page writes its own name, clearing on the way out would
+  unnavigate the page you just opened.
+- `src/store/useUiStore.test.ts` (new, 9 cases) — the named page, Compare through its own query
+  string, five junk hashes falling back to Dashboard, the write-on-navigate, and the hashchange.
+
+**Changes (local only, inside the gitignored folder):**
+- `03-scripts/build_portal.mjs` (new) → `04-output/PORTAL.html`. Scans the folder, so a new
+  artifact is searchable the moment its script writes it; a `DESC` table says what each known file
+  is and whether the 2026-09-08 closure superseded it. Viewer: HTML/PDF framed, SVG and images
+  inline, Markdown through the `marked` the app already depends on, CSV as a table, JSON
+  pretty-printed. `ref_files/README.md` documents it.
+
+**Decisions:**
+- The portal holds **no figures of its own** — every number it shows comes from the artifact it
+  embeds. A portal that restated the totals would be one more thing to drift from the documents.
+- `password.txt` is catalogued but deliberately not linked and not previewable. Rendering a
+  credential in a browser tab is a new way to leak it.
+- Generated, not hand-written, because `INDEX.html` is hand-maintained and goes stale the moment a
+  script writes a new file.
+- Still not a router. One navigation model (the `Tab` union); the hash is a projection of it.
+
+**Verification:**
+- `npm test` — 23 files, **339 passed** (329 before).
+- `npm run build` — `tsc -b` + vite clean, PWA precache 68 entries.
+- `npm run lint` — clean.
+- In Chrome against `npm run dev`: the portal served at
+  `/docs/ref_files/04-output/PORTAL.html`, search filtered 70 → 1 on "closure", CLOSURE-2026.md
+  rendered through marked with 11 tables, the parsed-statement CSV as 58 rows × 11 columns, the
+  three SVGs and five dashboards framed, and all four app frames (`#dashboard` `#insights`
+  `#story` `#ledger`) rendered **their own page** — which is the deep-link change working.
+- **Leak check:** `git log --all -- 'docs/ref_files/*'` is empty; a grep of every reachable commit
+  for the account number, the second bank account, the recipient names, the lender and every headline
+  figure returns nothing. Only hits anywhere: "Splitwise, Khatabook" as app names in
+  `docs/prompts/extract-payments-from-receipts.md`, and the placeholder UTR `000000000000`.
+
+
 ## 2026-09-04 — The Excel export people can actually read, and a timeline of the money (T-028)
 
 **Summary:** the Excel button wrote one sheet of raw numbers — no widths, no currency format, dates
